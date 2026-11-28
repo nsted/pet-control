@@ -129,19 +129,21 @@ class ObsBuilder:
         self.capacitive_off = float(cfg.task_params.get("capacitive_off", 0.0)) > 0.0      # ablation: zero the capacitive block
         self.imu_off = float(cfg.task_params.get("imu_off", 0.0)) > 0.0                    # ablation: zero the IMU channels (gravity direction + gyro)
         self.mit_frame = float(cfg.task_params.get("mit_frame", 0.0)) > 0.0                # GIM3505 reply frame: the velocity block is the quantised MIT velocity field (+-30 rad/s), not a position-window estimate
+        self.sensor_hist = int(cfg.task_params.get("sensor_hist", 0.0))                  # S1 1.5: stack the sensor block (gravity, gyro, joint pos / vel / torque) of the last k ticks, appended last
         self.thermal = float(cfg.task_params.get("thermal", 0.0)) > 0.0                    # motor T_coil block (n_joints entries, (T - 25 C) / 75) appended last
         self.n_modules = cfg.n_modules
         self.unbounded = unbounded(cfg)                                                    # no angle range: observed joint angles and targets are wrapped to [-pi, pi)
         self.delta = cfg.action_mode in ("delta", "hold", "delta_kp")                                  # the current target vector (/ DELTA_LIMIT_RAD) is appended last (delta and hold modes)
         self.turn_obs = self.unbounded and float(cfg.task_params.get("turn_obs", 0.0)) > 0.0         # multi-turn state: whole turns of each joint angle (and of the commanded target in delta/hold modes), appended last
         self.size = (3 + 3 + nj + nj + nj + cfg.history * self.act_dim + self.extra_dim + (8 * nj if self.touch else 0) + (4 * nj if self.touch_long else 0)
-                     + (9 * cfg.n_modules if self.capacitive else 0) + (nj if self.delta else 0) + (self.n_turn_entries() if self.turn_obs else 0) + (nj if self.thermal else 0))
+                     + (9 * cfg.n_modules if self.capacitive else 0) + (nj if self.delta else 0) + (self.n_turn_entries() if self.turn_obs else 0) + (nj if self.thermal else 0) + self.sensor_hist * (6 + 3 * nj))
         self._cap_ema = np.zeros(3 * cfg.n_modules)
         self._touch_prev = np.zeros(2 * self.n_joints)
         self._touch_ema = np.zeros((2, 2 * self.n_joints))
         self._touch_slow = np.zeros((2, 2 * self.n_joints))
         self._pos: deque[np.ndarray] = deque(maxlen=cfg.pos_window + 1)
         self._act: deque[np.ndarray] = deque(maxlen=cfg.history)
+        self._sh: deque[np.ndarray] = deque(maxlen=max(self.sensor_hist, 1))
 
     def n_turn_entries(self) -> int:
         """Size of the turn-count block: one entry per joint angle, plus one per commanded target in ``delta`` / ``hold`` modes."""
@@ -163,6 +165,8 @@ class ObsBuilder:
             out.append(("turns", self.n_turn_entries()))
         if self.thermal:
             out.append(("thermal", nj))
+        if self.sensor_hist:
+            out.append(("sensor_hist", self.sensor_hist * (6 + 3 * nj)))
         return out
 
     def reset(self, first: Snapshot) -> None:
@@ -173,6 +177,7 @@ class ObsBuilder:
         self._cap_ema = np.zeros(3 * self.n_modules)
         self._pos.clear()
         self._act.clear()
+        self._sh.clear()
         for _ in range(self.cfg.pos_window + 1):
             self._pos.append(first.joint_pos.copy())
         for _ in range(self.cfg.history):
@@ -217,4 +222,11 @@ class ObsBuilder:
                 parts.append(turn_count(snap.target))
         if self.thermal:                                     # T_coil of each motor, whole degrees from the reply frame
             parts.append(np.zeros(self.n_joints) if snap.temp is None else (np.asarray(snap.temp, float) - T_AMB_C) / T_OBS_SCALE_C)
+        if self.sensor_hist:                                 # slot k = the sensor block k ticks ago (oldest first, zeros before the episode starts)
+            cur = np.concatenate([grav, gyro, wrap_angle(snap.joint_pos) if self.unbounded else snap.joint_pos, vel if self.mit_frame else np.clip(vel, -10, 10), snap.torque / np.maximum(snap.cap_nm, 1e-6)])
+            blk = 6 + 3 * self.n_joints
+            past = list(self._sh)
+            pad = [np.zeros(blk)] * (self.sensor_hist - len(past))
+            parts.append(np.concatenate(pad + past))
+            self._sh.append(cur)
         return np.concatenate(parts).astype(np.float32)
