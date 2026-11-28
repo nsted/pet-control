@@ -26,10 +26,13 @@ def main() -> int:
     ap.add_argument("--orient", type=float, default=0.0, help="start_orient knob: 0 upright, 1 inverted, 2/3 sides, 4 random roll")
     ap.add_argument("--fixed-kp", type=float, default=0.0, help="freeze the stiffness (kp ablation); 0 = the policy controls kp")
     ap.add_argument("--no-asym", action="store_true")
+    ap.add_argument("--overfit", action="store_true", help="2-minute overfit check: one command (forward 0.1 m/s), upright, nominal plant, no start mix")
     a = ap.parse_args()
     tp = {**TP, "start_orient": a.orient, **({"fixed_kp": a.fixed_kp} if a.fixed_kp > 0 else {})}
+    if a.overfit:
+        tp = {**tp, "train_mix": 0.0, "plant_nominal": 1.0, "cmd_fixed": 1.0, "cmd_vx": 0.1, "start_orient": 0.0}
     cfg = EnvConfig(task="loco_cmd", n_modules=11, episode_s=20.0, action_mode="delta_kp", history=10, task_params=tp, seed=a.seed)
-    cfg.dr.scale = 0.5
+    cfg.dr.scale = 0.0 if a.overfit else 0.5
     train(cfg, a.steps, a.n_envs, a.out, seed=a.seed, ent_coef=0.0, video=False, asymmetric=not a.no_asym, log_std_init=-1.0)
     return 0
 

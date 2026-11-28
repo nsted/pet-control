@@ -114,6 +114,9 @@ class LocoCmd(Task):
     def reset(self, sim: PetSim, rng: np.random.Generator) -> None:
         """Pick (or read) the two command segments and start the window history."""
         sc = self.options.get("scenario")
+        if sc is None and self.param("cmd_fixed", 0.0) > 0.0:                                  # 2-min overfit check: one fixed command for the whole episode
+            c = [self.param("cmd_vx", 0.0), self.param("cmd_vy", 0.0), self.param("cmd_wz", 0.0)]
+            sc = {"segments": [{"family": "fixed", "cmd": c}, {"family": "fixed", "cmd": c}]}
         if sc is None:
             fams = [str(rng.choice(FAMILIES, p=FAMILY_P)) for _ in range(2)]
             sc = {"segments": [{"family": f, "cmd": command_of(f, rng).tolist()} for f in fams]}
