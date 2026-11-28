@@ -91,6 +91,7 @@ class Snapshot:
     torque: np.ndarray | None = None  # (n_joints,) N.m, from the MIT reply frame (used by tasks with touch_obs); zeros when omitted
     target: np.ndarray | None = None  # (n_joints,) rad, the position target last commanded; zeros when omitted
     capacitive: np.ndarray | None = None  # (6 * n_modules,) post-only face sensors: touch (n,3) then pressure (n,3), faces (left, right, middle); zeros when omitted
+    accel: np.ndarray | None = None       # (3,) head IMU accelerometer, m/s^2 (stacked sensor history only)
     temp: np.ndarray | None = None        # (n_joints,) T_coil in degC from the MIT frame (task knob ``thermal``)
     joint_vel: np.ndarray | None = None   # (n_joints,) rad/s, the MIT frame's velocity field (task knob ``mit_frame``); None = derive the velocity from a position window
 
@@ -136,7 +137,7 @@ class ObsBuilder:
         self.delta = cfg.action_mode in ("delta", "hold", "delta_kp")                                  # the current target vector (/ DELTA_LIMIT_RAD) is appended last (delta and hold modes)
         self.turn_obs = self.unbounded and float(cfg.task_params.get("turn_obs", 0.0)) > 0.0         # multi-turn state: whole turns of each joint angle (and of the commanded target in delta/hold modes), appended last
         self.size = (3 + 3 + nj + nj + nj + cfg.history * self.act_dim + self.extra_dim + (8 * nj if self.touch else 0) + (4 * nj if self.touch_long else 0)
-                     + (9 * cfg.n_modules if self.capacitive else 0) + (nj if self.delta else 0) + (self.n_turn_entries() if self.turn_obs else 0) + (nj if self.thermal else 0) + self.sensor_hist * (6 + 3 * nj))
+                     + (9 * cfg.n_modules if self.capacitive else 0) + (nj if self.delta else 0) + (self.n_turn_entries() if self.turn_obs else 0) + (nj if self.thermal else 0) + self.sensor_hist * (9 + 3 * nj))
         self._cap_ema = np.zeros(3 * cfg.n_modules)
         self._touch_prev = np.zeros(2 * self.n_joints)
         self._touch_ema = np.zeros((2, 2 * self.n_joints))
@@ -166,7 +167,7 @@ class ObsBuilder:
         if self.thermal:
             out.append(("thermal", nj))
         if self.sensor_hist:
-            out.append(("sensor_hist", self.sensor_hist * (6 + 3 * nj)))
+            out.append(("sensor_hist", self.sensor_hist * (9 + 3 * nj)))
         return out
 
     def reset(self, first: Snapshot) -> None:
@@ -223,8 +224,9 @@ class ObsBuilder:
         if self.thermal:                                     # T_coil of each motor, whole degrees from the reply frame
             parts.append(np.zeros(self.n_joints) if snap.temp is None else (np.asarray(snap.temp, float) - T_AMB_C) / T_OBS_SCALE_C)
         if self.sensor_hist:                                 # slot k = the sensor block k ticks ago (oldest first, zeros before the episode starts)
-            cur = np.concatenate([grav, gyro, wrap_angle(snap.joint_pos) if self.unbounded else snap.joint_pos, vel if self.mit_frame else np.clip(vel, -10, 10), snap.torque / np.maximum(snap.cap_nm, 1e-6)])
-            blk = 6 + 3 * self.n_joints
+            cur = np.concatenate([grav, gyro, wrap_angle(snap.joint_pos) if self.unbounded else snap.joint_pos, vel if self.mit_frame else np.clip(vel, -10, 10), snap.torque / np.maximum(snap.cap_nm, 1e-6),
+                                  np.zeros(3) if snap.accel is None else np.asarray(snap.accel, float) / 10.0])
+            blk = 9 + 3 * self.n_joints
             past = list(self._sh)
             pad = [np.zeros(blk)] * (self.sensor_hist - len(past))
             parts.append(np.concatenate(pad + past))

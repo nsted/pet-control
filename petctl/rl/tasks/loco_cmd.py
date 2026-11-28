@@ -17,7 +17,9 @@ import numpy as np
 from petctl.rl.config import EnvConfig
 from petctl.rl.s3 import metrics as M
 from petctl.rl.tasks.base import Task
-from petctl.rl.tasks.pose_hold import BUS_MEAN_A, BUS_PEAK_A, T_KNEE_C, W_RATE, W_TCOIL
+from petctl.rl.tasks.pose_hold import BUS_MEAN_A, BUS_PEAK_A, T_KNEE_C, W_TCOIL
+
+W_RATE = 0.005                                   # expert 2026-11-28: 0.05 made action_rate 19% of |reward| (share must stay <= 5%)
 
 W_BUS_MEAN, W_BUS_PEAK = 0.05, 0.05             # rev. 1 item 8: 0.5 made the bus term 16x |T| (pilot 1: 73% of |reward|); the selector never exceeds 4 A, so a low weight costs it nothing
 from petctl.sim.model_builder import PetSim
@@ -52,8 +54,8 @@ class LocoCmd(Task):
 
     @classmethod
     def extra_dim(cls, params: dict[str, float]) -> int:
-        """The command block."""
-        return cls.extra_obs_dim
+        """The command block (+ a sin/cos clock at 0.5 and 1.0 Hz when the ablation knob ``clock`` is on)."""
+        return cls.extra_obs_dim + (4 if float(params.get("clock", 0.0)) > 0.0 else 0)
 
     def __init__(self, cfg: EnvConfig) -> None:
         """Options come from ``PetEnv.reset``."""
@@ -171,7 +173,11 @@ class LocoCmd(Task):
     def extra_obs(self, sim: PetSim) -> np.ndarray:
         """The command in the segment frame, scaled to about [-1, 1]."""
         c = self.cmd
-        return np.array([c[0] / 0.15, c[1] / 0.15, c[2] / 1.0], np.float32)
+        base = [c[0] / 0.15, c[1] / 0.15, c[2] / 1.0]
+        if self.param("clock", 0.0) > 0.0:                                               # optional rhythm clock (locomotion ablation): two fixed frequencies
+            ph = 2 * np.pi * self.t * self.dt
+            base += [np.sin(0.5 * ph), np.cos(0.5 * ph), np.sin(1.0 * ph), np.cos(1.0 * ph)]
+        return np.array(base, np.float32)
 
     # ------------------------------------------------------------------ dynamics hooks
     def pre_step(self, sim: PetSim, t_s: float) -> None:

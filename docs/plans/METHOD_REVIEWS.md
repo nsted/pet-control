@@ -98,6 +98,19 @@ Sim bug fixed the same day: `PetSim.step` wiped external `xfrc_applied` forces (
   - Before the selector is called weak: the PHASE7 bridge test must pass, and the replay must map commands into the world-up frame (swap the left/right gaits, and check forward/back, when inverted or on a side). Otherwise the selector's e > 1 may be an eval bug.
 
 
+## 2026-11-28: S3 DEV pilot 2 + overfit outcome -> structural fix (rl-robotics-expert)
+- Finding: S1 item 1.5 (the 10-tick SENSOR history) was never built; the policy saw only the last actions plus the current sensors. S1 was therefore NOT passed; this is a required item, not an option. Also: action_rate takes 19% of the reward share, which penalises the oscillation locomotion needs.
+- Decision (b):
+  1. Build 1.5: 10 ticks of [gravity 3, gyro 3, accel 3, q (wrapped + turn) 10, qd 10, tau 10]; T_coil current only. Keep the action history.
+  2. action_rate weight 0.05 -> 0.005 (its share must stay <= 5%).
+  3. No change to exploration (avoid confounds).
+- Overfit gate AMENDED after seeing results (delegated; flagged as post-hoc): single command forward 0.1 m/s, upright, nominal plant. Pass = deterministic eval over 10 episodes with T_seg0 >= 0.3 AND T_seg1 >= 0.2 within 3M steps (pilot-sized, via launch_run). The original "2 min" was set without evidence for joint-space locomotion.
+  - Arm A: fixes 1 and 2.
+  - Arm B: A + the plan's optional clock (sin/cos at 0.5 and 1.0 Hz).
+  - Run sequentially, seed 0. Keep B only if it beats A beyond the 10-episode bootstrap CI.
+  - Diagnostics: per-joint (target - q) and the winding at the segment boundary; captioned videos of the best and worst episodes.
+- If both arms fail: METHOD REVIEW (second failure with a different cause; the SAC/CrossQ comparison becomes eligible). The mixed-start L2 pilot 3 runs only after an overfit pass.
+
 ## 2026-11-28: S2 method review (method-review agent, Opus)
 Findings: (1) non-yield S2 has no headroom: best PD kp 5 holds E_dist 0.005-0.036 rad, E_dist - E_settle <= 0.005 in 17/18 rows; harder pushes turn it into a torque-cap test for any controller. (2) the yield load half is solved by a torque limit (load 0.00 by construction), all difficulty is E_rec after release (collapsed body settles in another contact basin; best PD itself fails to recover in 3/9 draws), so the reward teaches re-entry not compliance. (3) 9 yield draws on 3 cells: Y SE about 0.06, the 0.719 vs 0.80 miss is about 1.4 SE; 72 non-yield scenarios/level vs ~320 pre-registered; all scored cells upright. (4) without touch, "yield when torque is high" is a one-line reflex (scaffolding); the compliance that matters needs the capacitive skin / human proxy (deferred). RECOMMENDATION: (b) cut S2 as a gated stage and go to S3, keeping evaluator, golden test, kp action 0.2-5.0, thermal model, history, hack-test harness, yield-load function; hold-under-load becomes an S3 regression family (press/shove during locomotion and at rest, starts from collapsed poses). Do not reformulate the yield gate. First: a 5-10 min diagnostic (yield PD + re-entry ramp, observed-torque trigger, 9 decision + 50 diagnostic draws x 3 seeds, bootstrap CIs; script `scripts/rl/s2_yield_diag.py`) to confirm the cut. OWNER APPROVALS needed: cut of S2 as a gate; new S3 frozen suites (incl. inverted/side/collapsed starts, n ~320/level); S3 gate thresholds incl. the 15% headroom rule and a kp-ablation criterion; T13, T12, 20 vs 30 Hz. Also to tell the owner: earlier thermal-on derate results invalid (fixed; T14 re-measured), pushes were no-ops before the xfrc fix, every scored S2 cell was upright.
 

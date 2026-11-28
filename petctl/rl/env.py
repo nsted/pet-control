@@ -128,6 +128,7 @@ class PetEnv(gym.Env):  # type: ignore[type-arg]
         pos = self.sim.joint_pos() + self._joint_off + rng.normal(0, dr.pos_noise_rad * dr.scale, self.cfg.n_joints)
         quat = _qmul(self._tilt, self.sim.sensor("quat").copy())
         gyro = self.sim.sensor("gyro") + rng.normal(0, dr.gyro_noise * dr.scale, 3)
+        accel = self.sim.data.sensor("accel").data.copy() + rng.normal(0, 0.1 * dr.scale, 3) if self.obs_builder.sensor_hist else None
         if self._mit_frame:                                                           # GIM3505-8 reply frame (knob mit_frame): position, velocity and torque arrive together, one delay / drop for all three
             nj = self.cfg.n_joints
             vel = quantise(np.clip(self.sim.joint_vel() + rng.normal(0, dr.vel_noise_rad_s * dr.scale, nj), -MIT_VEL_RANGE_RAD_S, MIT_VEL_RANGE_RAD_S), MIT_VEL_Q_RAD_S)
@@ -144,7 +145,7 @@ class PetEnv(gym.Env):  # type: ignore[type-arg]
             pos, vel, trq = frame[:nj], frame[nj:2 * nj], frame[2 * nj:3 * nj]
             temp = frame[3 * nj:4 * nj] if self.thermal is not None else None
             return Snapshot(pos, quat, gyro, self.sim.model.actuator_forcerange[:, 1].copy(), self.task.extra_obs(self.sim), trq, self._tgt.copy(),
-                            None if self._cap_out is None else np.concatenate([self._cap_out[0].reshape(-1), self._cap_out[1].reshape(-1)]), joint_vel=vel, temp=temp)
+                            None if self._cap_out is None else np.concatenate([self._cap_out[0].reshape(-1), self._cap_out[1].reshape(-1)]), joint_vel=vel, temp=temp, accel=accel)
         trq = quantise(self.sim.joint_torque() + rng.normal(0, REPLY_TORQUE_NOISE_NM * self._reply_mult, self.cfg.n_joints), REPLY_TORQUE_Q_NM)       # MIT reply frame: noisy, coarsely quantised
         if self._reply_buf is not None:                                               # reply-frame DR (knob reply_dr): delay of 1-2 ticks, dropped frames hold the last delivered value
             if not self._reply_buf:
@@ -156,7 +157,7 @@ class PetEnv(gym.Env):  # type: ignore[type-arg]
             self._reply_last = trq
         return Snapshot(pos, quat, gyro, self.sim.model.actuator_forcerange[:, 1].copy(), self.task.extra_obs(self.sim), trq, self._tgt.copy(),
                         None if self._cap_out is None else np.concatenate([self._cap_out[0].reshape(-1), self._cap_out[1].reshape(-1)]),
-                        temp=None if self.thermal is None else self.thermal.reading())
+                        temp=None if self.thermal is None else self.thermal.reading(), accel=accel)
 
     def cap_eff(self) -> np.ndarray:
         """Effective (derated) torque cap per joint, WITHOUT a scripted policy's own cap reduction: thermal derating x the task's cap factor x the plant cap."""

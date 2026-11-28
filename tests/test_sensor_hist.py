@@ -11,7 +11,7 @@ from petctl.rl.config import EnvConfig  # noqa: E402
 from petctl.rl.env import PetEnv  # noqa: E402
 
 NJ, K = 10, 10
-BLK = 6 + 3 * NJ
+BLK = 9 + 3 * NJ
 
 
 def test_history_slots_replay_the_past_observations() -> None:
