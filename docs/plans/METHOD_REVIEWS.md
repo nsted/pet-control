@@ -72,6 +72,25 @@ with different causes. Newest first.
 Cells (rev. 9 rules, expert-decided; limp-trivial straight cells out of the denominator): head lift upright, arch 1 upright + right, arch 2 upright, lattice mid upright, lattice compact upright (6 cells, limp H 0.097, 100% of non-trivial scenarios). Poses head lift / arch 1 / arch 2 come from CMA-ES (T17/T18, `data/rl/s2/poses.json`, q* measured after entry, T18 gain: arch 1 +6.3 cm, arch 2 +5.8 cm). Lattice tall, wrap dropped. Suites: 72 non-yield scenarios + 15 yield draws per (split, level), manifest `data/rl/s2/suite/manifest.json`. NOTE for the expert / owner: STAGE_2_GATES says "about 320 scenarios per level"; with 6 cells x 12 the suite has 72 (statistical power is lower than pre-registered; seeds x scenarios CI will be wider). Also: only the upright orientation (plus arch 1 right) is scored: owner item (hold tasks should work from any orientation; side-entry search not funded).
 Sim bug fixed the same day: `PetSim.step` wiped external `xfrc_applied` forces (every push was a no-op); see CURRICULUM_STATE.md.
 
+## 2026-11-28: S3 rev. 1 reward and metric spec + delegated decisions (rl-robotics-expert)
+- DELEGATED per the owner clarification recorded in AUTONOMY.md (to be confirmed by the owner at the next checkpoint):
+  - S2 is cut as a gate, with its infrastructure kept;
+  - the S3 suites are frozen with the proposal thresholds;
+  - 20 Hz stays; the 7 rad/s slew stays;
+  - the widened ranges stand in for T13; T12 is not applied.
+- Rolling ruling: a log-roll counts as locomotion. The segment frame is the head direction with world-up y, so vy is world-relative when inverted (by design).
+- After the DEV pilot 1 review (FIX FIRST):
+  - one error norm for every family (zero-command components scored at 0.05 m/s / 0.5 rad/s), so combined credit is 0 for a single component;
+  - the gate uses net displacement per segment; the training reward is concave and unclipped below; stop segments are cost-only;
+  - yaw from 5-module chords >= 8 cm, >= 3 of them agreeing;
+  - target lead +-0.6 rad;
+  - stop share 15%;
+  - w_bus rescaled until the selector out-earns stand-still by >= 0.3 per tick;
+  - training at L2 from all 6 start types;
+  - hack gate M <= 0.05 one-sided plus normalised return <= 0.05;
+  - six new hack policies.
+- Spec: STAGE_3_GATES_PROPOSAL.md, rev. 1 section.
+
 ## 2026-11-28: S2 method review (method-review agent, Opus)
 Findings: (1) non-yield S2 has no headroom: best PD kp 5 holds E_dist 0.005-0.036 rad, E_dist - E_settle <= 0.005 in 17/18 rows; harder pushes turn it into a torque-cap test for any controller. (2) the yield load half is solved by a torque limit (load 0.00 by construction), all difficulty is E_rec after release (collapsed body settles in another contact basin; best PD itself fails to recover in 3/9 draws), so the reward teaches re-entry not compliance. (3) 9 yield draws on 3 cells: Y SE about 0.06, the 0.719 vs 0.80 miss is about 1.4 SE; 72 non-yield scenarios/level vs ~320 pre-registered; all scored cells upright. (4) without touch, "yield when torque is high" is a one-line reflex (scaffolding); the compliance that matters needs the capacitive skin / human proxy (deferred). RECOMMENDATION: (b) cut S2 as a gated stage and go to S3, keeping evaluator, golden test, kp action 0.2-5.0, thermal model, history, hack-test harness, yield-load function; hold-under-load becomes an S3 regression family (press/shove during locomotion and at rest, starts from collapsed poses). Do not reformulate the yield gate. First: a 5-10 min diagnostic (yield PD + re-entry ramp, observed-torque trigger, 9 decision + 50 diagnostic draws x 3 seeds, bootstrap CIs; script `scripts/rl/s2_yield_diag.py`) to confirm the cut. OWNER APPROVALS needed: cut of S2 as a gate; new S3 frozen suites (incl. inverted/side/collapsed starts, n ~320/level); S3 gate thresholds incl. the 15% headroom rule and a kp-ablation criterion; T13, T12, 20 vs 30 Hz. Also to tell the owner: earlier thermal-on derate results invalid (fixed; T14 re-measured), pushes were no-ops before the xfrc fix, every scored S2 cell was upright.
 

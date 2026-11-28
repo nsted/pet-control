@@ -8,6 +8,7 @@ The scenario comes from ``reset(options={"scenario": {...}})`` (frozen evaluatio
 from __future__ import annotations
 
 from collections import deque
+from pathlib import Path
 from typing import Any
 
 import mujoco
@@ -16,7 +17,9 @@ import numpy as np
 from petctl.rl.config import EnvConfig
 from petctl.rl.s3 import metrics as M
 from petctl.rl.tasks.base import Task
-from petctl.rl.tasks.pose_hold import BUS_MEAN_A, BUS_PEAK_A, T_KNEE_C, W_BUS_MEAN, W_BUS_PEAK, W_RATE, W_TCOIL
+from petctl.rl.tasks.pose_hold import BUS_MEAN_A, BUS_PEAK_A, T_KNEE_C, W_RATE, W_TCOIL
+
+W_BUS_MEAN, W_BUS_PEAK = 0.05, 0.05             # rev. 1 item 8: 0.5 made the bus term 16x |T| (pilot 1: 73% of |reward|); the selector never exceeds 4 A, so a low weight costs it nothing
 from petctl.sim.model_builder import PetSim
 
 SEG_S = 10.0
@@ -24,6 +27,10 @@ MASK_S = 1.0
 WINDOW_S = 1.0
 STOP_PENALTY_W = 0.5
 FAMILIES = ("forward", "back", "left", "right", "turn_left", "turn_right", "combined", "stop")
+FAMILY_P = (0.12, 0.12, 0.12, 0.12, 0.10, 0.10, 0.17, 0.15)               # rev. 1 command shares per segment
+START_TYPES = ("upright", "left", "right", "inverted", "collapsed", "postgait")
+START_P = (0.30, 0.125, 0.125, 0.15, 0.15, 0.15)                           # rev. 1 training start mix
+TARGET_LEAD_RAD = 0.6                                                      # rev. 1: a target never leads the measured angle by more than this (no wind-up)
 
 
 def command_of(family: str, rng: np.random.Generator) -> np.ndarray:
@@ -40,6 +47,7 @@ class LocoCmd(Task):
     name = "loco_cmd"
     score_label = "mean T"
     terminate_on_flip = False
+    target_lead_rad = TARGET_LEAD_RAD
     extra_obs_dim = 3             # the command (vx / 0.15, vy / 0.15, wz / 1.0) in the segment frame
 
     @classmethod
@@ -58,6 +66,8 @@ class LocoCmd(Task):
         sc = self.options.get("scenario") or {}
         self._tilt_floor(sim, sc.get("plant") or {})
         path = sc.get("start_state")
+        if not sc and float(self.cfg.task_params.get("train_mix", 0.0)) > 0.0:            # training: sample the start type (rev. 1 mix) and the ladder disturbances of the pilot level
+            path = self._train_start(sim, rng)
         if not path:
             return None
         c = np.load(path)
@@ -68,6 +78,25 @@ class LocoCmd(Task):
         sim._buf.clear()
         sim._last_target = sim.joint_pos().copy()
         return np.zeros(3)
+
+    def _train_start(self, sim: PetSim, rng: np.random.Generator) -> str | None:
+        """Sample a start type: upright / left / right / inverted (rolled about the long axis, settled by the env) or a banked collapsed / post-gait state (returns its path). Also draws the slope of the pilot level."""
+        st = START_TYPES[int(rng.choice(len(START_TYPES), p=START_P))]
+        from petctl.rl.s3 import ladder
+        lv = ladder.LEVELS[str(self.cfg.task_params.get("train_level", "L2")) if isinstance(self.cfg.task_params.get("train_level", "L2"), str) else "L2"]
+        self._tilt_floor(sim, {"slope_deg": float(rng.uniform(0.0, lv.slope_deg)), "slope_az_rad": float(rng.uniform(0, 2 * np.pi))})
+        if st in ("left", "right", "inverted"):
+            roll = {"left": np.pi / 2, "right": -np.pi / 2, "inverted": np.pi}[st]
+            sim.reset()
+            sim.data.qpos[3:7] = [np.cos(roll / 2), np.sin(roll / 2), 0.0, 0.0]
+            sim.data.qpos[2] += 0.04
+            mujoco.mj_forward(sim.model, sim.data)
+            return None
+        if st in ("collapsed", "postgait"):
+            files = sorted(Path("data/rl/s3/bank").glob(f"{st}_*.npz")) or sorted(Path("data/rl/s3/bank").glob("postgait_*.npz"))
+            if files:
+                return str(files[int(rng.integers(len(files)))])
+        return None
 
     @staticmethod
     def _tilt_floor(sim: PetSim, plant: dict) -> None:
@@ -86,7 +115,7 @@ class LocoCmd(Task):
         """Pick (or read) the two command segments and start the window history."""
         sc = self.options.get("scenario")
         if sc is None:
-            fams = [str(rng.choice(FAMILIES[:-1] if rng.random() > 0.15 else FAMILIES)) for _ in range(2)]
+            fams = [str(rng.choice(FAMILIES, p=FAMILY_P)) for _ in range(2)]
             sc = {"segments": [{"family": f, "cmd": command_of(f, rng).tolist()} for f in fams]}
         self.scenario = sc
         self._apply_plant(sim, sc.get("plant") or {})
@@ -94,7 +123,7 @@ class LocoCmd(Task):
         self.seg_s = float(sc.get("seg_s", SEG_S))
         self.n = sim.p.n_modules
         self.ch = M.chords(self.n)
-        self.hist: deque[tuple[np.ndarray, np.ndarray]] = deque(maxlen=int(round(WINDOW_S * self.cfg.control_hz)) + 1)
+        self.hist: deque[tuple[np.ndarray, np.ndarray, np.ndarray]] = deque(maxlen=int(round(WINDOW_S * self.cfg.control_hz)) + 1)
         self.t = 0
         self.seg = 0
         self.h0 = self._heading(sim)
@@ -104,15 +133,17 @@ class LocoCmd(Task):
         self.log: list[dict[str, Any]] = []
         self._prev_full = None
         self._push(sim)
+        self._seg_rec: list[dict[str, Any]] = [{"start_com": self._com_ang(sim)[0], "h0": self.h0, "T": [], "flip_ticks": 0, "family": sc["segments"][0].get("family", "?")}]
         self.push = sc.get("push")
 
     # ------------------------------------------------------------------ helpers
-    def _com_ang(self, sim: PetSim) -> tuple[np.ndarray, np.ndarray]:
+    def _com_ang(self, sim: PetSim) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
         pos = sim.data.xipos[sim.m0_id:sim.m0_id + self.n]
-        return pos.mean(axis=0).copy(), M.chord_angles(pos, self.ch)
+        ang, ln = M.chord_state(pos, self.ch)
+        return pos.mean(axis=0).copy(), ang, ln
 
-    def _heading(self, sim: PetSim) -> float:
-        return float(np.median(self._com_ang(sim)[1]))
+    def _heading(self, sim: PetSim, prev: float | None = None) -> float:
+        return M.frame_heading(sim.data.xipos[sim.m0_id:sim.m0_id + self.n], prev)
 
     def _push(self, sim: PetSim) -> None:
         self.hist.append(self._com_ang(sim))
@@ -156,8 +187,10 @@ class LocoCmd(Task):
         self.t += 1
         self._push(sim)
         if self.t * self.dt >= (self.seg + 1) * self.seg_s and self.seg + 1 < len(self.segments):        # segment switch: new frame, mask the first second
+            self._seg_rec[-1]["end_com"] = self._com_ang(sim)[0]
             self.seg += 1
-            self.h0 = self._heading(sim)
+            self.h0 = self._heading(sim, self.h0)
+            self._seg_rec.append({"start_com": self._com_ang(sim)[0], "h0": self.h0, "T": [], "flip_ticks": 0, "family": self.scenario["segments"][self.seg].get("family", "?")})
             self.hist.clear()
             self._push(sim)
             self.mask = int(round(MASK_S * self.cfg.control_hz))
@@ -167,17 +200,36 @@ class LocoCmd(Task):
         if self.mask == 0 and len(self.hist) >= 2:
             com = np.stack([h[0] for h in self.hist])
             ang = np.stack([h[1] for h in self.hist])
-            v, yaw = M.window_velocity(com, ang, (len(self.hist) - 1) * self.dt, self.h0)
-            T = M.t_score(v, yaw, self.cmd)
+            ln = np.stack([h[2] for h in self.hist])
+            v, yaw, countable = M.window_velocity(com, ang, ln, (len(self.hist) - 1) * self.dt, self.h0)
+            e = M.window_error(v, yaw, countable, self.cmd)
+            T = M.t_score(v, yaw, self.cmd, countable)
             if T is None:
-                self.last_stop = M.stop_score(v, yaw)
-                terms["stop"] = -STOP_PENALTY_W * min(float(np.hypot(v[0], v[1])) / M.STOP_SPEED_M_S, 1.0)
+                self.last_stop = M.stop_score(v, yaw, countable)
+                terms["stop"] = -e                                         # rev. 1: cost only, r = -e on stop segments
             else:
                 self.last_T = T
                 terms["T"] = T
             r = terms["T"] + terms["stop"]
         self.log.append({"seg": self.seg, "T": self.last_T, "stop": self.last_stop})
+        rec = self._seg_rec[-1]
+        if self.last_T is not None:
+            rec["T"].append(self.last_T)
+        rec["flip_ticks"] += int(float(sim.data.site_xmat[sim.imu_id].reshape(3, 3)[2, 2]) < 0.2)
         return r, terms
+
+    def metrics(self, sim: PetSim) -> dict[str, float]:
+        """Per-episode diagnostics for the episode log (reviewer finding: the log must show per-segment T, the net displacement in the segment frame, yaw and flips, to expose sawtooth / roll / drift exploits)."""
+        out: dict[str, float] = {}
+        for i, rec in enumerate(self._seg_rec):
+            end = rec.get("end_com", self._com_ang(sim)[0])
+            d = (end - rec["start_com"])[:2]
+            c, s_ = np.cos(-rec["h0"]), np.sin(-rec["h0"])
+            out[f"seg{i}_T"] = float(np.mean(rec["T"])) if rec["T"] else 0.0
+            out[f"seg{i}_dx"], out[f"seg{i}_dy"] = float(c * d[0] - s_ * d[1]), float(s_ * d[0] + c * d[1])
+            out[f"seg{i}_flip_ticks"] = float(rec["flip_ticks"])
+            out[f"seg{i}_cmd_vx"], out[f"seg{i}_cmd_vy"], out[f"seg{i}_cmd_wz"] = (float(x) for x in self.segments[min(i, len(self.segments) - 1)])
+        return out
 
     @property
     def dt(self) -> float:

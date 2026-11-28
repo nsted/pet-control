@@ -1,0 +1,38 @@
+"""DEV pilot driver for S3 (loco_cmd, joint-target deltas + kp action, asymmetric PPO). Start ONLY through scripts/rl/launch_run.py:
+
+    python scripts/rl/launch_run.py pilot --steps 1500000 -- python scripts/rl/train_s3.py --steps 1500000 --out data/rl/s3_dev_pilot1
+
+DEV: unfrozen task and suite; rev. 1 reward; training start mix (upright / sides / inverted / banked collapsed + post-gait) and slope from the L2 ladder, env DR scale 0.5. ent_coef 0, log_std init -1 clamped to [-3, -1] (delta_kp mode).
+"""
+
+from __future__ import annotations
+
+import argparse
+from pathlib import Path
+
+from petctl.rl.config import EnvConfig
+from petctl.rl.train import train
+
+TP = {"mit_frame": 1.0, "thermal": 1.0, "action_unbounded": 1.0, "bus_model": 1.0, "bus_motor": 1.0, "bus_clamp": 0.0, "reply_dr": 1.0, "train_mix": 1.0, "train_level": "L2"}
+
+
+def main() -> int:
+    """CLI entry point."""
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--steps", type=int, default=1_500_000)
+    ap.add_argument("--out", type=Path, required=True)
+    ap.add_argument("--seed", type=int, default=0)
+    ap.add_argument("--n-envs", type=int, default=10)
+    ap.add_argument("--orient", type=float, default=0.0, help="start_orient knob: 0 upright, 1 inverted, 2/3 sides, 4 random roll")
+    ap.add_argument("--fixed-kp", type=float, default=0.0, help="freeze the stiffness (kp ablation); 0 = the policy controls kp")
+    ap.add_argument("--no-asym", action="store_true")
+    a = ap.parse_args()
+    tp = {**TP, "start_orient": a.orient, **({"fixed_kp": a.fixed_kp} if a.fixed_kp > 0 else {})}
+    cfg = EnvConfig(task="loco_cmd", n_modules=11, episode_s=20.0, action_mode="delta_kp", history=10, task_params=tp, seed=a.seed)
+    cfg.dr.scale = 0.5
+    train(cfg, a.steps, a.n_envs, a.out, seed=a.seed, ent_coef=0.0, video=False, asymmetric=not a.no_asym, log_std_init=-1.0)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

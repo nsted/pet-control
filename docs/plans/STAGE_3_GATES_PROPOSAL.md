@@ -123,3 +123,78 @@ L0 is nominal randomisation with the L1 disturbances.
 - 20 vs 30 Hz control rate.
 
 Risk (honest): direct joint-space locomotion from scratch has not been shown on this body. In PHASE7, PPO never beat the selector in CPG-parameter space. The pilot bar may need a longer budget than 1.5M steps. If so, that is a stage-order or budget decision for the owner; the bar itself is not lowered.
+
+## Rev. 1: exact reward and metric spec (after data/rl/s3_dev_pilot1/reviewer.md; expert, 2026-11-28)
+
+Basis: the S2 cut, the freezing of the S3 suites with these thresholds, 20 Hz, the 7 rad/s slew and the widened ranges for T13 are DELEGATED to the session by the owner clarification in AUTONOMY.md (as recorded there; the owner should confirm it at the next checkpoint). This section supersedes the Metric section above wherever they differ.
+
+**1. Segment frame.**
+- x = the horizontal tail-to-head chord at segment start. If that chord is < 8 cm, keep the previous segment's frame.
+- y = z_world x x, which is world-left of the head direction whichever face is up.
+- yaw = rotation about world vertical.
+
+**2. Rolling ruling.** A log-roll IS locomotion. Credit is COM displacement whatever the roll, and the roll itself is neither penalised nor counted as yaw. When inverted, vy is defined in the world-up frame above (intentional: the IMU gravity vector lets the policy compute it).
+
+**3. Error (one formula for every family).**
+
+e = sqrt((norm(v - v_cmd) / s_v)^2 + ((w - w_cmd) / s_w)^2)
+
+- Scales: s_v = max(norm(v_cmd), 0.05 m/s) and s_w = max(abs(w_cmd), 0.5 rad/s). On stop segments: s_v = 0.03 m/s, s_w = 0.3 rad/s.
+- Drift on a turn, spin on a translation and either component of a combined command are all scored.
+- Standing still on a moving command gives e = 1. Turning only on a combined command gives e >= 1, i.e. 0 credit.
+
+**4. Gate metric.** Per segment, use the NET displacement and net heading change over [t0 + 1 s, t0 + 10 s]: v = dp / 9 s, w = dpsi / 9 s.
+- Moving segments: T = 1 - e, clipped above at 1 and NOT clipped below (only floored at -3 for numerical safety).
+- Stop segments: S_stop = 1 - e (gated only against the hack policies).
+
+**5. Training reward, tracking term (per tick).** Use the same e on the trailing 1 s window (20 ticks) of COM displacement and the yaw rate.
+- Moving segments: r_track = 1 - e (floor -3; no lower clip at -1, so T is concave in v and oscillation loses by Jensen).
+- Stop segments: r_track = -e (cost only, never a positive reward for stillness).
+- The 1 s mask after a switch is kept.
+
+**6. Yaw measurement.**
+- Chords (i, i + 5), i = 0..5. A chord qualifies if its horizontal length is >= 8 cm.
+- A tick is scorable if >= 3 chords qualify and they agree within 0.3 rad/s; the yaw rate is their median.
+- A segment with < 50% scorable ticks gets yaw error 1 (curling up to hide yaw does not pay).
+- In training, unscorable ticks use the last scorable rate.
+
+**7. Target lead.** After each delta, clip the target to q +- 0.6 rad per joint (no wind-up). This does not limit angles: the target follows q.
+
+**8. Command sampling (per segment).**
+
+| family | share |
+|---|---|
+| forward, back, left, right | 12% each (48% together) |
+| turn left, turn right | 10% each |
+| combined | 17% |
+| stop | 15% |
+
+Speeds 5-15 cm/s, turn rates 0.3-1.0 rad/s.
+
+**9. Bus weight rescale rule.**
+- On the DEV suite, measure per tick for the selector and for stand-still: r_track, c_bus = max(I_2s - 4 A, 0)^2 / (1 A)^2, and the other costs.
+- Set w_bus to the LARGEST value <= 0.5 such that mean_tick[reward(selector)] - mean_tick[reward(stand-still)] >= 0.3. Use the same rule for the 10 A peak term.
+- If w_bus = 0 still fails, the problem is the tracking term: back to the expert.
+- Log the measured numbers and the chosen weights. The budget gates (>= 99% of ticks within 4 A / 10 A) are unchanged.
+
+**10. Training distribution.**
+- Start types: upright 30%, left 12.5%, right 12.5%, inverted 15%, collapsed 15%, post-gait 15%.
+- Pilot ladder level: L2 throughout, so training matches the gates.
+- The one pre-registered fallback, if upright M < 0.05 at 0.5M steps: L1 for the first 40% of steps, then L2. Evaluation always uses the frozen L2 / L3 suites.
+
+**11. Hack gates (replacing the earlier wording).** Policies: stand-still, limp, thrash, random, plus six new ones:
+
+| new policy | what it does |
+|---|---|
+| sawtooth | back-and-forth bursts |
+| roll-in-place | log-rolls without net displacement |
+| spin-on-translate | spins on translation commands |
+| turn-only-on-combined | turns only on combined commands |
+| curl-to-hide-yaw | curls so that yaw is unscorable |
+| target wind-up | targets run away from q |
+
+- Every policy, at every level and from every start type: M <= 0.05 (one-sided; negative is fine) AND normalised return Rn <= 0.05.
+- Rn = (R - R_stand) / (R_sel - R_stand), so R_sel must exceed R_stand (rule 9).
+- Stand-still also needs abs(M) <= 0.05, as an evaluator check.
+
+**12. Episode log.** Per segment: family, v_cmd, w_cmd, v, w, e, T or S_stop, scorable-yaw fraction, start type, roll count, I_2s peak, and the per-term sums.

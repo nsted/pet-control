@@ -65,7 +65,7 @@ class PetEnv(gym.Env):  # type: ignore[type-arg]
         self.dt = 1.0 / self.cfg.control_hz
         self.obs_builder = ObsBuilder(self.cfg)
         self.observation_space = spaces.Box(-np.inf, np.inf, (self.obs_builder.size,), np.float32)
-        bound = np.inf if unbounded(self.cfg) else 1.0                                   # unbounded: joint targets carry no angle range (the user's rule: no angle limits, ever)
+        bound = np.inf if (unbounded(self.cfg) and self.cfg.action_mode != "delta_kp") else 1.0                                   # unbounded: joint targets carry no angle range (the user's rule: no angle limits, ever)
         self.action_space = spaces.Box(-bound, bound, (self.cfg.n_actions,), np.float32)
         self.max_steps = int(round(self.cfg.episode_s * self.cfg.control_hz))
         self.sim: PetSim | None = None
@@ -495,6 +495,10 @@ class PetEnv(gym.Env):  # type: ignore[type-arg]
         c = self.cfg
         a_full = clip_action(c, action)
         self._tgt = next_target(c, self._tgt, a_full)
+        lead = float(getattr(self.task, "target_lead_rad", 0.0))
+        if lead > 0.0 and c.action_mode == "delta_kp":                                    # no wind-up: the target never leads the measured angle by more than ``lead``
+            q = self.sim.joint_pos()
+            self._tgt = np.clip(self._tgt, q - lead, q + lead)
         a = a_full[:c.n_joints]                                                          # joint outputs; in ``hold`` mode the last entry is the hold channel (history / reward see the joints only)
         pre = getattr(self.task, "pre_step", None)
         if pre is not None:                                                              # task hook: time-dependent disturbances (S2)

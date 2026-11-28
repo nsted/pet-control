@@ -22,30 +22,45 @@ def test_t_score_definitions() -> None:
     assert M.t_score(np.zeros(2), 0.0, cmd) == pytest.approx(0.0)                 # standing still earns 0
     assert M.t_score(np.array([-0.1, 0.0]), 0.0, cmd) == pytest.approx(-1.0)      # wrong way
     assert M.t_score(np.array([0.0, 0.1]), 0.0, cmd) < 0.0                        # sideways when forward is asked
+    assert M.t_score(np.array([0.1, 0.0]), 0.6, cmd, True) < 1.0                  # spinning while translating costs (zero component scored against 0)
     assert M.t_score(np.zeros(2), 0.0, np.zeros(3)) is None                       # stop is scored apart
     comb = np.array([0.1, 0.0, 0.5])
-    assert M.t_score(np.array([0.1, 0.0]), 0.5, comb) == pytest.approx(1.0)
-    assert M.t_score(np.array([0.1, 0.0]), 0.0, comb) == pytest.approx(0.5)       # translation right, no turn: mean of 1 and 0
-    assert M.stop_score(np.zeros(2)) == pytest.approx(1.0) and M.stop_score(np.array([0.06, 0.0])) == pytest.approx(-1.0)
+    assert M.t_score(np.array([0.1, 0.0]), 0.5, comb, True) == pytest.approx(1.0)
+    assert M.t_score(np.array([0.1, 0.0]), 0.0, comb, True) == pytest.approx(0.0)  # translation only on a combined command: 0
+    assert M.t_score(np.zeros(2), 0.5, comb, True) == pytest.approx(0.0)          # turn only on a combined command: 0 (rev. 1: no half credit)
+    turn = np.array([0.0, 0.0, 0.6])
+    assert M.t_score(np.array([0.1, 0.0]), 0.6, turn, True) < 1.0                  # drifting while turning costs
+    assert M.t_score(np.array([5.0, 0.0]), 0.0, cmd) == M.T_FLOOR                  # floored at -3
+    assert M.stop_score(np.zeros(2)) == pytest.approx(0.0) and M.stop_score(np.array([0.06, 0.0])) == pytest.approx(-2.0)
+    assert M.stop_score(np.zeros(2), 0.6, True) < 0.0                              # spinning in place on a stop segment is not free
 
 
-def test_yaw_needs_three_chords_to_agree() -> None:
-    ch = M.chords(11)
-    pos = np.zeros((11, 3))
+def _series(rates: list[float], length: float = 0.3) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     com = np.zeros((2, 3))
-    base = np.array([0.0, 0.0, 0.0])
-    agree = np.stack([base, base + 0.4])                                          # all three chords turn 0.4 rad in 1 s
-    _, yaw = M.window_velocity(com, agree, 1.0, 0.0)
-    assert yaw == pytest.approx(0.4)
-    split = np.stack([base, np.array([0.0, 0.5, -0.5])])                          # chords disagree (a shape change): no yaw credit
-    _, yaw = M.window_velocity(com, split, 1.0, 0.0)
-    assert yaw == 0.0 and len(ch) == 3 and pos.shape == (11, 3)
+    ang = np.stack([np.zeros(len(rates)), np.array(rates, float)])
+    return com, ang, np.full((2, len(rates)), length)
 
 
-def test_segment_frame_rotates_velocity() -> None:
+def test_yaw_needs_three_chords_to_agree_and_to_be_long() -> None:
+    assert len(M.chords(11)) == 6
+    com, ang, ln = _series([0.4] * 6)
+    _, yaw, ok = M.window_velocity(com, ang, ln, 1.0, 0.0)
+    assert ok and yaw == pytest.approx(0.4)
+    com, ang, ln = _series([-1.0, -1.0, 0.0, 0.5, 1.0, 1.0])                       # chords disagree (a shape change)
+    assert M.window_velocity(com, ang, ln, 1.0, 0.0)[2] is False
+    com, ang, ln = _series([0.4] * 6, length=0.02)                                 # curled: chords too short
+    assert M.window_velocity(com, ang, ln, 1.0, 0.0)[2] is False
+
+
+def test_segment_frame_rotates_velocity_and_heading_keeps_previous_when_curled() -> None:
     com = np.array([[0, 0, 0], [0, 0.1, 0]], float)                                # moves +y in the world
-    v, _ = M.window_velocity(com, np.zeros((2, 3)), 1.0, np.pi / 2)                # heading +y: that is forward
+    v, _, _ = M.window_velocity(com, np.zeros((2, 6)), np.full((2, 6), 0.3), 1.0, np.pi / 2)        # heading +y: that is forward
     assert v[0] == pytest.approx(0.1) and abs(v[1]) < 1e-9
+    pos = np.zeros((11, 3))
+    pos[0, :2] = [0.0, 0.5]
+    assert M.frame_heading(pos) == pytest.approx(np.pi / 2)                        # head +y of the tail
+    pos[0, :2] = [0.01, 0.01]
+    assert M.frame_heading(pos, 1.2) == 1.2                                         # shorter than 8 cm: keep the previous heading
 
 
 def _env(sc: dict | None, seed: int = 1) -> tuple[PetEnv, np.ndarray]:
