@@ -51,7 +51,7 @@ def main() -> int:
     student, svn, scfg = load(a.init)
     cfg = EnvConfig.from_dict(scfg.to_dict())
     cfg.dr.scale = 0.0
-    cfg.task_params = {**cfg.task_params, "cmd_fixed": 0.0, "families_new": ",".join(fams), "families_old": "", "train_mix": 0.0, "plant_nominal": 1.0, "start_orient": 0.0}
+    cfg.task_params = {**cfg.task_params, "cmd_fixed": 0.0, "families_new": ",".join(fams), "families_old": "", "train_mix": 0.0, "plant_nominal": 1.0, "start_orient": 0.0, **({"stop_share": 0.10} if "stop" in experts else {})}
     opt = torch.optim.Adam(student.policy.parameters(), lr=3e-4)
     rng = np.random.default_rng(0)
     O, Y = [], []

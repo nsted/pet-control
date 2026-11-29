@@ -43,7 +43,7 @@ def main() -> int:
     if a.overfit:
         tp = {**tp, **({"shaped_combined": 1.0} if a.cmd and float(a.cmd.split(",")[0]) != 0 and float(a.cmd.split(",")[2]) != 0 else {}), "train_mix": 0.0, "plant_nominal": 1.0, "cmd_fixed": 1.0, "cmd_vx": float(a.cmd.split(",")[0]) if a.cmd else 0.1, "cmd_vy": float(a.cmd.split(",")[1]) if a.cmd else 0.0, "cmd_wz": float(a.cmd.split(",")[2]) if a.cmd else 0.0, "start_orient": 0.0}
     if a.stage in ("e", "f"):
-        allf = "forward,back,left,right,turn_left,turn_right,combined_left,combined_right"
+        allf = "forward,back,left,right,turn_left,turn_right"          # combined (forward + turn) is NOT in the mix: its expert plateaued at T 0.21 / 0.04 (S3d, 2026-11-29)
         tp = {**tp, "train_mix": 1.0, "train_level": "L1" if a.stage == "f" else "L0", "plant_nominal": 1.0 if a.stage == "e" else 0.0, "families_new": allf, "families_old": "", "stop_share": 0.10}
     elif a.stage:
         new, old = STAGES[a.stage]
