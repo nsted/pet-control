@@ -230,12 +230,19 @@ class LocoCmd(Task):
             v, yaw, countable = M.window_velocity(com, ang, ln, (len(self.hist) - 1) * self.dt, self.h0)
             e = M.window_error(v, yaw, countable, self.cmd)
             T = M.t_score(v, yaw, self.cmd, countable)
+            train_T = T
+            if T is not None and self.param("shaped_combined", 0.0) > 0.0 and float(np.hypot(self.cmd[0], self.cmd[1])) > 1e-6 and abs(float(self.cmd[2])) > 1e-6:
+                # TRAINING-ONLY shaping for combined commands (the strict T needs both parts right, so a gait that gets one part right earns 0 and the search is flat): mean of the translation and yaw terms; the logged T / metrics stay strict
+                sv, sw = max(float(np.hypot(self.cmd[0], self.cmd[1])), M.V_SCALE_MIN), max(abs(float(self.cmd[2])), M.W_SCALE_MIN)
+                tv = float(np.clip(1.0 - np.hypot(v[0] - self.cmd[0], v[1] - self.cmd[1]) / sv, -1.0, 1.0))
+                tw = float(np.clip(1.0 - (abs(yaw - self.cmd[2]) / sw if countable else 1.0), -1.0, 1.0))
+                train_T = 0.5 * (tv + tw)
             if T is None:
                 self.last_stop = M.stop_score(v, yaw, countable)
                 terms["stop"] = -e                                         # rev. 1: cost only, r = -e on stop segments
             else:
                 self.last_T = T
-                terms["T"] = T
+                terms["T"] = train_T
             r = terms["T"] + terms["stop"]
         self.log.append({"seg": self.seg, "T": self.last_T, "stop": self.last_stop})
         rec = self._seg_rec[-1]
