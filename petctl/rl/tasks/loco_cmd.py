@@ -254,6 +254,8 @@ class LocoCmd(Task):
             out[f"seg{i}_dx"], out[f"seg{i}_dy"] = float(c * d[0] - s_ * d[1]), float(s_ * d[0] + c * d[1])
             out[f"seg{i}_flip_ticks"] = float(rec["flip_ticks"])
             out[f"seg{i}_cmd_vx"], out[f"seg{i}_cmd_vy"], out[f"seg{i}_cmd_wz"] = (float(x) for x in self.segments[min(i, len(self.segments) - 1)])
+        ts = [v for k, v in out.items() if k.endswith("_T")]
+        out["distance"] = float(np.mean(ts)) if ts else 0.0                              # the watchdog's task metric (mean per-segment T): without it the metric read 0 and 'return up, metric flat' stopped good runs
         return out
 
     @property
