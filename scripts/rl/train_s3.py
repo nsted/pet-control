@@ -8,6 +8,7 @@ DEV: unfrozen task and suite; rev. 1 reward; training start mix (upright / sides
 from __future__ import annotations
 
 import argparse
+import os
 from pathlib import Path
 
 from petctl.rl.config import EnvConfig
@@ -52,7 +53,10 @@ def main() -> int:
         tp = {k: v for k, v in tp.items() if k not in ("clock", "train_mix", "train_level")} | {"plant_nominal": 1.0, "start_orient": 0.0}
     cfg = EnvConfig(task=a.task, n_modules=11, episode_s=20.0, action_mode="delta_kp", history=10, task_params=tp, seed=a.seed)
     cfg.dr.scale = 0.0 if (a.overfit or (a.stage and a.stage != "f") or a.task == "joint_track") else 0.5
-    train(cfg, a.steps, a.n_envs, a.out, seed=a.seed, ent_coef=0.0, video=False, asymmetric=not a.no_asym, log_std_init=-1.0, init_from=a.init_from)
+    ft = a.stage in ("e", "f")                                                        # fine-tuning a good student: low action noise (std 0.14 rad, not 0.37) and a low learning rate, else PPO destroys it
+    if ft:
+        os.environ.setdefault("PETCTL_LR", "1e-4")
+    train(cfg, a.steps, a.n_envs, a.out, seed=a.seed, ent_coef=0.0, video=False, asymmetric=not a.no_asym, log_std_init=-2.0 if ft else -1.0, init_from=a.init_from)
     return 0
 
 

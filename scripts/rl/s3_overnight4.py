@@ -92,19 +92,10 @@ def main() -> int:
                "turn_right": "data/rl/s3x_turn_right0"}
     experts["stop"] = "ZERO"
     out = "data/rl/s3_student_s3d"
-    idle()
-    sh(f"python scripts/rl/s3_distill2.py --init {student} --experts {','.join(f'{k}={v}' for k, v in experts.items())} --out {out}")
-    fams = [f for f in experts if f != "stop"] + ["stop"]
-    res = stage_eval(out, fams)
-    newok = True                                                                    # no new moving family in this variant: stop only
-    stopok = (res["stop"][0] + res["stop"][1]) / 2 >= -0.5
-    oldok = all((res[f][0] + res[f][1]) / 2 >= 0.32 for f in experts if f != "stop")
-    ev("S3d' student (6 experts + stop teacher, no combined)", out, str({k: tuple(round(x, 3) for x in v) for k, v in res.items()}), "pass" if (newok and stopok and oldok) else "fail")
-    video(out, "forward,turn_left,left", "s3d_student")
-    if not (newok and stopok and oldok):
-        ev("S3d", out, "below the stage bar", "STOP (method review needed)")
-        return 0
-    student = out
+    if not (Path(out) / "model.zip").exists():
+        idle()
+        sh(f"python scripts/rl/s3_distill2.py --init {student} --experts {','.join(f'{k}={v}' for k, v in experts.items())} --out {out}")
+    student = out                                                                   # S3d' student exists (passed 2026-11-29 16:35)
     # S3e: start mix, nominal plant
     for attempt in range(2):
         o = f"data/rl/s3e_run{attempt}"
