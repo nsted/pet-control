@@ -237,7 +237,11 @@ def train(cfg: EnvConfig, steps: int, n_envs: int, out: Path, seed: int = 0, alg
     if os.environ.get("PETCTL_WATCHDOG", "1") != "0":                    # reward-term logging + stop rules (petctl/rl/watchdog.py); PETCTL_WATCHDOG_BASELINE: pilot run dir with the baseline term shares
         from petctl.rl.watchdog import WatchdogCallback
         base = os.environ.get("PETCTL_WATCHDOG_BASELINE")
-        wd_cbs = [WatchdogCallback(out, baseline=Path(base) if base else None)]
+        from petctl.rl.watchdog import WatchdogConfig
+        wcfg = WatchdogConfig()
+        if os.environ.get("PETCTL_WATCHDOG_SHARE_JUMP"):                  # S3: the share-jump rule fires when the main term T improves from very negative to ~0 (expert + method review 2026-11-28 defer it); other stop rules stay
+            wcfg.share_jump = float(os.environ["PETCTL_WATCHDOG_SHARE_JUMP"])
+        wd_cbs = [WatchdogCallback(out, cfg=wcfg, baseline=Path(base) if base else None)]
     ls_cbs: list[Any] = []
     if algo == "ppo" and cfg.action_mode == "delta_kp":                  # RL restart: log_std clamped to [-3, -1] (see petctl/rl/logstd.py)
         from petctl.rl.logstd import LogStdClamp

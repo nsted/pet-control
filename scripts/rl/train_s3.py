@@ -34,12 +34,13 @@ def main() -> int:
     ap.add_argument("--clock", action="store_true", help="arm B: sin/cos clock at 0.5 and 1.0 Hz")
     ap.add_argument("--init-from", type=Path, default=None)
     ap.add_argument("--family-weights", default="", help="e.g. back:0.7 (oversample inside the new-family pool)")
+    ap.add_argument("--cmd", default=None, help="fixed command vx,vy,wz for the overfit mode (default 0.1,0,0)")
     ap.add_argument("--stage", default=None, choices=list(STAGES), help="curriculum stage (S3a..S3d): families, nominal plant, upright")
     ap.add_argument("--overfit", action="store_true", help="2-minute overfit check: one command (forward 0.1 m/s), upright, nominal plant, no start mix")
     a = ap.parse_args()
     tp = {**TP, "sensor_hist": float(a.hist), **({"clock": 1.0} if a.clock else {}), "start_orient": a.orient, **({"fixed_kp": a.fixed_kp} if a.fixed_kp > 0 else {})}
     if a.overfit:
-        tp = {**tp, "train_mix": 0.0, "plant_nominal": 1.0, "cmd_fixed": 1.0, "cmd_vx": 0.1, "start_orient": 0.0}
+        tp = {**tp, "train_mix": 0.0, "plant_nominal": 1.0, "cmd_fixed": 1.0, "cmd_vx": float(a.cmd.split(",")[0]) if a.cmd else 0.1, "cmd_vy": float(a.cmd.split(",")[1]) if a.cmd else 0.0, "cmd_wz": float(a.cmd.split(",")[2]) if a.cmd else 0.0, "start_orient": 0.0}
     if a.stage:
         new, old = STAGES[a.stage]
         tp = {**tp, "train_mix": 0.0, "plant_nominal": 1.0, "start_orient": 0.0, "families_new": new, "families_old": old, **({"family_weights": a.family_weights} if a.family_weights else {}), **({"stop_share": 0.10} if a.stage == "d" else {})}
