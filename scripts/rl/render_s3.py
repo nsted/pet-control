@@ -29,6 +29,7 @@ def main() -> int:
     ap.add_argument("--run", type=Path, required=True)
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--label", default="DEV pilot")
+    ap.add_argument("--fixed", default="", help="comma list of families: one clip per family (both segments the same family, upright, nominal)")
     a = ap.parse_args()
     cfg = EnvConfig.from_dict(__import__("json").loads((a.run / "config.json").read_text()))
     model = PPO.load(str(a.run / "model.zip"), device="cpu")
@@ -39,7 +40,13 @@ def main() -> int:
     vn = VecNormalize.load(str(a.run / "vecnormalize.pkl"), DummyVecEnv([lambda: PrivilegedObsWrapper(PetEnv(cfg))]))
     vn.training = False
     suites = {st: dev_suite(8, starts=(st,), seed=11) for st, _ in CLIPS}
-    for st, i in CLIPS:
+    clips = CLIPS
+    if a.fixed:
+        from petctl.rl.tasks.loco_cmd import command_of
+        rng0 = np.random.default_rng(5)
+        suites = {"upright": [{"id": f"fx-{f}", "start": "upright", "seed": 77 + k, "segments": [{"family": f, "cmd": command_of(f, rng0).tolist()} for _ in range(2)]} for k, f in enumerate(a.fixed.split(","))]}
+        clips = [("upright", k) for k in range(len(a.fixed.split(",")))]
+    for st, i in clips:
         sc = suites[st][i]
         env = PetEnv(EnvConfig.from_dict({**cfg.to_dict(), "task_params": {**cfg.task_params, "train_mix": 0.0, "start_orient": {"upright": 0, "inverted": 1, "left": 2, "right": 3}[st]}}))
         env.cfg.dr.scale = 0.0
