@@ -119,6 +119,17 @@ class LocoCmd(Task):
         if sc is None and self.param("cmd_fixed", 0.0) > 0.0:                                  # 2-min overfit check: one fixed command for the whole episode
             c = [self.param("cmd_vx", 0.0), self.param("cmd_vy", 0.0), self.param("cmd_wz", 0.0)]
             sc = {"segments": [{"family": "fixed", "cmd": c}, {"family": "fixed", "cmd": c}]}
+        if sc is None and str(self.cfg.task_params.get("families_new", "")):                          # curriculum: new families 50 %, rehearsal of the old ones 50 %
+            new = [f for f in str(self.cfg.task_params["families_new"]).split(",") if f]
+            old = [f for f in str(self.cfg.task_params.get("families_old", "")).split(",") if f]
+            stop_p = float(self.cfg.task_params.get("stop_share", 0.0))
+            def pick() -> str:
+                if stop_p > 0.0 and rng.random() < stop_p:
+                    return "stop"
+                pool = new if (not old or rng.random() < 0.5) else old
+                return str(rng.choice([f for f in pool if f != "stop"] or ["forward"]))
+            fams = [pick(), pick()]
+            sc = {"segments": [{"family": f, "cmd": command_of(f, rng).tolist()} for f in fams]}
         if sc is None:
             fams = [str(rng.choice(FAMILIES, p=FAMILY_P)) for _ in range(2)]
             sc = {"segments": [{"family": f, "cmd": command_of(f, rng).tolist()} for f in fams]}

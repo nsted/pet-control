@@ -16,6 +16,10 @@ from petctl.rl.train import train
 TP = {"mit_frame": 1.0, "thermal": 1.0, "action_unbounded": 1.0, "bus_model": 1.0, "bus_motor": 1.0, "bus_clamp": 0.0, "reply_dr": 1.0, "train_mix": 1.0, "train_level": "L2"}
 
 
+FWD, LAT, TURN, COMB = "forward,back", "left,right", "turn_left,turn_right", "combined"
+STAGES = {"a": (FWD, ""), "b": (LAT, FWD), "c": (TURN, f"{FWD},{LAT}"), "d": (f"{COMB},stop", f"{FWD},{LAT},{TURN}")}      # stage -> (new families, rehearsal families), STAGE_3 curriculum (METHOD_REVIEWS 2026-11-28)
+
+
 def main() -> int:
     """CLI entry point."""
     ap = argparse.ArgumentParser()
@@ -29,13 +33,17 @@ def main() -> int:
     ap.add_argument("--hist", type=int, default=10, help="stacked sensor history ticks (S1 1.5)")
     ap.add_argument("--clock", action="store_true", help="arm B: sin/cos clock at 0.5 and 1.0 Hz")
     ap.add_argument("--init-from", type=Path, default=None)
+    ap.add_argument("--stage", default=None, choices=list(STAGES), help="curriculum stage (S3a..S3d): families, nominal plant, upright")
     ap.add_argument("--overfit", action="store_true", help="2-minute overfit check: one command (forward 0.1 m/s), upright, nominal plant, no start mix")
     a = ap.parse_args()
     tp = {**TP, "sensor_hist": float(a.hist), **({"clock": 1.0} if a.clock else {}), "start_orient": a.orient, **({"fixed_kp": a.fixed_kp} if a.fixed_kp > 0 else {})}
     if a.overfit:
         tp = {**tp, "train_mix": 0.0, "plant_nominal": 1.0, "cmd_fixed": 1.0, "cmd_vx": 0.1, "start_orient": 0.0}
+    if a.stage:
+        new, old = STAGES[a.stage]
+        tp = {**tp, "train_mix": 0.0, "plant_nominal": 1.0, "start_orient": 0.0, "families_new": new, "families_old": old, **({"stop_share": 0.10} if a.stage == "d" else {})}
     cfg = EnvConfig(task="loco_cmd", n_modules=11, episode_s=20.0, action_mode="delta_kp", history=10, task_params=tp, seed=a.seed)
-    cfg.dr.scale = 0.0 if a.overfit else 0.5
+    cfg.dr.scale = 0.0 if (a.overfit or a.stage) else 0.5
     train(cfg, a.steps, a.n_envs, a.out, seed=a.seed, ent_coef=0.0, video=False, asymmetric=not a.no_asym, log_std_init=-1.0, init_from=a.init_from)
     return 0
 
