@@ -47,6 +47,12 @@ def evaluate(run: Path, families: list[str], episodes: int = 20) -> dict:
                 act, _ = model.predict(vn.normalize_obs(o[None]), deterministic=True)
                 obs, r, te, tr, info = env.step(act[0])
             m = info["metrics"]
+            if fam == "stop":                                                              # stop segments: S_stop = mean of the logged stop scores (-e, 0 = still), reported as seg0 / seg1
+                for sg, store in ((0, t0), (1, t1)):
+                    v = [L["stop"] for L in env.task.log if L["seg"] == sg and L["stop"] is not None]
+                    store.append(float(np.mean(v)) if v else 0.0)
+                fl.append(m["seg1_flip_ticks"])
+                continue
             t0.append(m["seg0_T"]), t1.append(m["seg1_T"]), fl.append(m["seg1_flip_ticks"])
         out[fam] = {"seg0": boot(np.array(t0)), "seg1": boot(np.array(t1)), "flip1": float(np.mean(fl))}
         print(run.name, fam, "seg0 T %.3f [%.3f, %.3f]  seg1 T %.3f [%.3f, %.3f]  flip ticks seg1 %.0f" % (*out[fam]["seg0"], *out[fam]["seg1"], out[fam]["flip1"]), flush=True)

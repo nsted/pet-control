@@ -17,7 +17,7 @@ TP = {"mit_frame": 1.0, "thermal": 1.0, "action_unbounded": 1.0, "bus_model": 1.
 
 
 FWD, LAT, TURN, COMB = "forward,back", "left,right", "turn_left,turn_right", "combined"
-STAGES = {"a": (FWD, ""), "b": (LAT, FWD), "c": (TURN, f"{FWD},{LAT}"), "d": (f"{COMB},stop", f"{FWD},{LAT},{TURN}")}      # stage -> (new families, rehearsal families), STAGE_3 curriculum (METHOD_REVIEWS 2026-11-28)
+STAGES = {"a": (FWD, ""), "b": (LAT, FWD), "c": (TURN, f"{FWD},{LAT}"), "d": (f"combined_left,combined_right", f"{FWD},{LAT},{TURN}")}      # stage -> (new families, rehearsal families), STAGE_3 curriculum (METHOD_REVIEWS 2026-11-28)
 
 
 def main() -> int:
@@ -36,19 +36,22 @@ def main() -> int:
     ap.add_argument("--family-weights", default="", help="e.g. back:0.7 (oversample inside the new-family pool)")
     ap.add_argument("--cmd", default=None, help="fixed command vx,vy,wz for the overfit mode (default 0.1,0,0)")
     ap.add_argument("--task", default="loco_cmd", choices=("loco_cmd", "joint_track"), help="joint_track = body-schema pretraining (per-joint position / velocity / load tracking)")
-    ap.add_argument("--stage", default=None, choices=list(STAGES), help="curriculum stage (S3a..S3d): families, nominal plant, upright")
+    ap.add_argument("--stage", default=None, choices=list(STAGES) + ["e", "f"], help="curriculum stage (S3a..S3f): a-d families nominal upright; e = all families + start mix, nominal plant; f = e + ladder L1 plant, slope, pushes")
     ap.add_argument("--overfit", action="store_true", help="2-minute overfit check: one command (forward 0.1 m/s), upright, nominal plant, no start mix")
     a = ap.parse_args()
     tp = {**TP, "sensor_hist": float(a.hist), **({"clock": 1.0} if a.clock else {}), "start_orient": a.orient, **({"fixed_kp": a.fixed_kp} if a.fixed_kp > 0 else {})}
     if a.overfit:
         tp = {**tp, "train_mix": 0.0, "plant_nominal": 1.0, "cmd_fixed": 1.0, "cmd_vx": float(a.cmd.split(",")[0]) if a.cmd else 0.1, "cmd_vy": float(a.cmd.split(",")[1]) if a.cmd else 0.0, "cmd_wz": float(a.cmd.split(",")[2]) if a.cmd else 0.0, "start_orient": 0.0}
-    if a.stage:
+    if a.stage in ("e", "f"):
+        allf = "forward,back,left,right,turn_left,turn_right,combined_left,combined_right"
+        tp = {**tp, "train_mix": 1.0, "train_level": "L1" if a.stage == "f" else "L0", "plant_nominal": 1.0 if a.stage == "e" else 0.0, "families_new": allf, "families_old": "", "stop_share": 0.10}
+    elif a.stage:
         new, old = STAGES[a.stage]
         tp = {**tp, "train_mix": 0.0, "plant_nominal": 1.0, "start_orient": 0.0, "families_new": new, "families_old": old, **({"family_weights": a.family_weights} if a.family_weights else {}), **({"stop_share": 0.10} if a.stage == "d" else {})}
     if a.task == "joint_track":
         tp = {k: v for k, v in tp.items() if k not in ("clock", "train_mix", "train_level")} | {"plant_nominal": 1.0, "start_orient": 0.0}
     cfg = EnvConfig(task=a.task, n_modules=11, episode_s=20.0, action_mode="delta_kp", history=10, task_params=tp, seed=a.seed)
-    cfg.dr.scale = 0.0 if (a.overfit or a.stage or a.task == "joint_track") else 0.5
+    cfg.dr.scale = 0.0 if (a.overfit or (a.stage and a.stage != "f") or a.task == "joint_track") else 0.5
     train(cfg, a.steps, a.n_envs, a.out, seed=a.seed, ent_coef=0.0, video=False, asymmetric=not a.no_asym, log_std_init=-1.0, init_from=a.init_from)
     return 0
 

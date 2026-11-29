@@ -18,7 +18,7 @@ from petctl.rl.config import EnvConfig
 from petctl.rl.env import PetEnv
 from s3_distill import CMD_IDX, load
 
-CANON = {"forward": (0.1, 0, 0), "back": (-0.1, 0, 0), "left": (0, 0.1, 0), "right": (0, -0.1, 0), "turn_left": (0, 0, 0.6), "turn_right": (0, 0, -0.6)}
+CANON = {"stop": (0, 0, 0), "combined_left": (0.1, 0, 0.6), "combined_right": (0.1, 0, -0.6), "forward": (0.1, 0, 0), "back": (-0.1, 0, 0), "left": (0, 0.1, 0), "right": (0, -0.1, 0), "turn_left": (0, 0, 0.6), "turn_right": (0, 0, -0.6)}
 
 
 def obs_cmd(c: tuple[float, float, float]) -> np.ndarray:
@@ -29,6 +29,10 @@ def obs_cmd(c: tuple[float, float, float]) -> np.ndarray:
 def family_of(cmd: np.ndarray) -> str:
     """The expert family for a command: the largest normalised component (translation / 0.15, turn / 1.0)."""
     v = np.array([cmd[0] / 0.15, cmd[1] / 0.15, cmd[2] / 1.0])
+    if float(np.abs(v).max()) < 0.05:
+        return "stop"
+    if float(np.hypot(v[0], v[1])) > 0.3 and abs(v[2]) > 0.25:                       # forward + turn combos only (S3d)
+        return "combined_left" if v[2] > 0 else "combined_right"
     i = int(np.argmax(np.abs(v)))
     return [("forward", "back"), ("left", "right"), ("turn_left", "turn_right")][i][0 if v[i] >= 0 else 1]
 
@@ -42,7 +46,7 @@ def main() -> int:
     ap.add_argument("--iters", type=int, default=14)
     ap.add_argument("--eps", type=int, default=16)
     a = ap.parse_args()
-    experts = {k: load(Path(v)) for k, v in (kv.split("=") for kv in a.experts.split(","))}
+    experts = {k: (load(Path(v)) if v != "ZERO" else None) for k, v in (kv.split("=") for kv in a.experts.split(","))}       # ZERO = the stop teacher (hold the targets)
     fams = list(experts)
     student, svn, scfg = load(a.init)
     cfg = EnvConfig.from_dict(scfg.to_dict())
@@ -56,6 +60,8 @@ def main() -> int:
         fam = family_of(cmd)
         if fam not in experts:
             fam = fams[0]
+        if experts[fam] is None:
+            return np.zeros(20, np.float32)
         model, vn, _ = experts[fam]
         o = full.copy()
         o[CMD_IDX] = obs_cmd(CANON[fam])

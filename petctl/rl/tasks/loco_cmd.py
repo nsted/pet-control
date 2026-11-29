@@ -40,7 +40,8 @@ def command_of(family: str, rng: np.random.Generator) -> np.ndarray:
     v, w = float(rng.uniform(0.05, 0.15)), float(rng.uniform(0.3, 1.0))
     sgn = float(rng.choice([-1.0, 1.0]))
     return {"forward": np.array([v, 0, 0]), "back": np.array([-v, 0, 0]), "left": np.array([0, v, 0]), "right": np.array([0, -v, 0]), "turn_left": np.array([0, 0, w]),
-            "turn_right": np.array([0, 0, -w]), "combined": np.array([v * rng.choice([-1, 1]), 0, sgn * w]), "stop": np.zeros(3)}[family]
+            "turn_right": np.array([0, 0, -w]), "combined": np.array([v * rng.choice([-1, 1]), 0, sgn * w]), "stop": np.zeros(3),
+            "combined_left": np.array([v, 0, w]), "combined_right": np.array([v, 0, -w])}[family]
 
 
 class LocoCmd(Task):
