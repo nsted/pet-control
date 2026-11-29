@@ -84,7 +84,12 @@ class LocoCmd(Task):
 
     def _train_start(self, sim: PetSim, rng: np.random.Generator) -> str | None:
         """Sample a start type: upright / left / right / inverted (rolled about the long axis, settled by the env) or a banked collapsed / post-gait state (returns its path). Also draws the slope of the pilot level."""
-        st = START_TYPES[int(rng.choice(len(START_TYPES), p=START_P))]
+        if self.param("nonupright_only", 0.0) > 0.0:                                     # self-righting skill: only left / right / inverted starts
+            st = str(rng.choice(["left", "right", "inverted"]))
+        elif self.param("upright_only", 0.0) > 0.0:                                      # ladder stage with the self-righting skill handling non-upright starts
+            st = "upright"
+        else:
+            st = START_TYPES[int(rng.choice(len(START_TYPES), p=START_P))]
         from petctl.rl.s3 import ladder
         lv = ladder.LEVELS[str(self.cfg.task_params.get("train_level", "L2")) if isinstance(self.cfg.task_params.get("train_level", "L2"), str) else "L2"]
         self._tilt_floor(sim, {"slope_deg": float(rng.uniform(0.0, lv.slope_deg)), "slope_az_rad": float(rng.uniform(0, 2 * np.pi))})

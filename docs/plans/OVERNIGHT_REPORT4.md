@@ -2,5 +2,6 @@
 
 | step | run | result | decision |
 |---|---|---|---|
-| S3d' student (6 experts + stop teacher, no combined) | data/rl/s3_student_s3d | {'forward': (0.417, 0.329), 'back': (0.524, 0.573), 'left': (0.5, 0.461), 'right': (0.47, 0.542), 'turn_left': (0.609, 0.637), 'turn_right': (0.636, 0.672), 'stop': (-0.465, -0.444)} | pass |
-| S3e attempt 1 | data/rl/s3e_run0 | {'upright': -0.028, 'inverted': -0.053, 'left': -0.061, 'right': -0.053} | retry / stop |
+| S3e attempt 1 | data/rl/s3e_run0 | {'upright': 0.189, 'inverted': -0.027, 'left': -0.008, 'right': 0.032} | retry / stop |
+| S3e attempt 2 | data/rl/s3e_run1 | {'upright': 0.12, 'inverted': -0.05, 'left': -0.054, 'right': -0.034} | retry / stop |
+| S3e | data/rl/s3e_run1 | start-type bar not met after two attempts | STOP (method review needed) |

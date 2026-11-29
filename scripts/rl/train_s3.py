@@ -36,7 +36,7 @@ def main() -> int:
     ap.add_argument("--init-from", type=Path, default=None)
     ap.add_argument("--family-weights", default="", help="e.g. back:0.7 (oversample inside the new-family pool)")
     ap.add_argument("--cmd", default=None, help="fixed command vx,vy,wz for the overfit mode (default 0.1,0,0)")
-    ap.add_argument("--task", default="loco_cmd", choices=("loco_cmd", "joint_track"), help="joint_track = body-schema pretraining (per-joint position / velocity / load tracking)")
+    ap.add_argument("--task", default="loco_cmd", choices=("loco_cmd", "joint_track", "right_up"), help="joint_track = body-schema pretraining (per-joint position / velocity / load tracking)")
     ap.add_argument("--stage", default=None, choices=list(STAGES) + ["e", "f"], help="curriculum stage (S3a..S3f): a-d families nominal upright; e = all families + start mix, nominal plant; f = e + ladder L1 plant, slope, pushes")
     ap.add_argument("--overfit", action="store_true", help="2-minute overfit check: one command (forward 0.1 m/s), upright, nominal plant, no start mix")
     a = ap.parse_args()
@@ -45,12 +45,14 @@ def main() -> int:
         tp = {**tp, **({"shaped_combined": 1.0} if a.cmd and float(a.cmd.split(",")[0]) != 0 and float(a.cmd.split(",")[2]) != 0 else {}), "train_mix": 0.0, "plant_nominal": 1.0, "cmd_fixed": 1.0, "cmd_vx": float(a.cmd.split(",")[0]) if a.cmd else 0.1, "cmd_vy": float(a.cmd.split(",")[1]) if a.cmd else 0.0, "cmd_wz": float(a.cmd.split(",")[2]) if a.cmd else 0.0, "start_orient": 0.0}
     if a.stage in ("e", "f"):
         allf = "forward,back,left,right,turn_left,turn_right"          # combined (forward + turn) is NOT in the mix: its expert plateaued at T 0.21 / 0.04 (S3d, 2026-11-29)
-        tp = {**tp, "train_mix": 1.0, "train_level": "L1" if a.stage == "f" else "L0", "plant_nominal": 1.0 if a.stage == "e" else 0.0, "families_new": allf, "families_old": "", "stop_share": 0.10}
+        tp = {**tp, "train_mix": 1.0, "train_level": "L1" if a.stage == "f" else "L0", "plant_nominal": 1.0 if a.stage == "e" else 0.0, **({"upright_only": 1.0} if a.stage == "f" else {}), "families_new": allf, "families_old": "", "stop_share": 0.10}
     elif a.stage:
         new, old = STAGES[a.stage]
         tp = {**tp, "train_mix": 0.0, "plant_nominal": 1.0, "start_orient": 0.0, "families_new": new, "families_old": old, **({"family_weights": a.family_weights} if a.family_weights else {}), **({"stop_share": 0.10} if a.stage == "d" else {})}
     if a.task == "joint_track":
         tp = {k: v for k, v in tp.items() if k not in ("clock", "train_mix", "train_level")} | {"plant_nominal": 1.0, "start_orient": 0.0}
+    if a.task == "right_up":
+        tp = {**tp, "train_mix": 1.0, "nonupright_only": 1.0, "train_level": "L0", "cmd_fixed": 1.0, "cmd_vx": 0.0, "cmd_vy": 0.0, "cmd_wz": 0.0, "plant_nominal": 1.0}
     cfg = EnvConfig(task=a.task, n_modules=11, episode_s=20.0, action_mode="delta_kp", history=10, task_params=tp, seed=a.seed)
     cfg.dr.scale = 0.0 if (a.overfit or (a.stage and a.stage != "f") or a.task == "joint_track") else 0.5
     ft = a.stage in ("e", "f")                                                        # fine-tuning a good student: low action noise (std 0.14 rad, not 0.37) and a low learning rate, else PPO destroys it
