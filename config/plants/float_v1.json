@@ -1,0 +1,10 @@
+{
+  "name": "float_v1",
+  "status": "provisional",
+  "notes": "Free space (no floor, no gravity), 11 modules, self-collision on, 0.5 N.m cap, GL40-derived motor parameters (GIM3505-8 delay/friction/inertia unmeasured, T13), 20 Hz control, 0.35 rad/tick target slew. Never edit: a change is a new profile name.",
+  "build": {"n_modules": 11, "floating": true, "self_collide": true},
+  "cap_nm": 0.5,
+  "control_hz": 20,
+  "slew_rad_per_tick": 0.35,
+  "noise": {"pos_rad": 0.002, "vel_rad_s": 0.05}
+}

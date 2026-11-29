@@ -60,6 +60,7 @@ class BuildParams:
     floor_solref: tuple[float, float] = (0.004, 1.0)
     impratio: float = 10.0
     hanging: bool = False
+    floating: bool = False                  # free space: no floor, no gravity, free root joint (self-model experiments; docs/plans/SELF_MODEL_FLOAT.md); incompatible with terrain / obstacles / walls / post
     urdf_dir: str | None = None             # PET_description folder from the Fusion export: use its meshes/joints for the lying model
     self_collide: bool = True               # module-vs-module contact (parent/child pairs are excluded by MuJoCo)
     max_hull_verts: int = 200
@@ -73,6 +74,8 @@ class BuildParams:
     def __post_init__(self) -> None:
         """Validate ``n_modules`` and stretch the per-module / per-joint tuples left at their 8-module defaults to the new length."""
         n = int(self.n_modules)
+        if self.floating and (self.hanging or self.terrain is not None or self.obstacles or self.walls or self.post is not None or self.post_shape is not None):
+            raise ValueError("floating excludes hanging, terrain, obstacles, walls and post")
         if not N_MODULES <= n <= MAX_MODULES:
             raise ValueError(f"n_modules must be in {N_MODULES}..{MAX_MODULES}, got {n}")
         if len(self.masses) != n:
@@ -280,7 +283,7 @@ def build_mjcf(p: BuildParams) -> tuple[str, float]:
         anchors = {k: R @ Q[k] for k in range(1, N_JOINTS + 1)}
         hulls = []
         z0 = 0.0 if p.hanging else float(-min(c[2] - BOX_HALF[2] for c in centres) + 1e-3)
-    gravity = G * ghat if p.hanging else np.array([0.0, 0.0, -G])
+    gravity = G * ghat if p.hanging else (np.zeros(3) if p.floating else np.array([0.0, 0.0, -G]))
     L: list[str] = [
         f'<mujoco model="pet"><compiler angle="radian"/>'
         f'<option timestep="{p.dt}" gravity="{_vec(gravity)}" integrator="implicitfast" cone="elliptic" impratio="{p.impratio}"/>'
@@ -296,7 +299,7 @@ def build_mjcf(p: BuildParams) -> tuple[str, float]:
             f'<hfield name="t{ty}{tx}" nrow="{yhi - ylo + 1}" ncol="{xhi - xlo + 1}" size="{(xhi - xlo) * CELL_M / 2} {(yhi - ylo) * CELL_M / 2} {ELEV_MAX_M} {BASE_M}"/>'
             for ty, (ylo, yhi) in enumerate(tile_slices()) for tx, (xlo, xhi) in enumerate(tile_slices())) + "</asset>")
     L.append('<worldbody>')
-    if not p.hanging:
+    if not p.hanging and not p.floating:
         fz = f' pos="0 0 {-FLOOR_BELOW_TERRAIN_M}"' if ter is not None else ""
         L.append(f'<geom name="floor" type="plane"{fz} size="20 20 0.1" material="floor" friction="{p.floor_friction} {p.torsional_friction} '
                  f'{p.rolling_friction}" condim="4" solref="{p.floor_solref[0]} {p.floor_solref[1]}"/>')
@@ -330,6 +333,8 @@ def build_mjcf(p: BuildParams) -> tuple[str, float]:
             for gi, (gtype, dx, dy, size) in enumerate(sh.prims()):
                 euler = f' euler="0 0 {sh.yaw:.6f}"' if gtype == "box" else ""
                 L.append(f'<geom name="post{"" if gi == 0 else gi}" type="{gtype}" size="{" ".join(f"{v:.6f}" for v in size)}" pos="{px + dx:.6f} {py + dy:.6f} {pz}"{euler} {fr}/>')
+    if p.floating:
+        z0 = 0.0
     if ter is not None:                                           # the lying body must not start inside the terrain (the start disk is flat, so normally 0)
         foot = max(float(np.hypot(c[0], c[1])) for c in centres) + 0.15
         z0 += ter.footprint_height(foot)
@@ -421,7 +426,7 @@ class PetSim:
         self.set_cap(np.array(self.p.cap_nm))
         self.reset()
         from petctl.sim.skin import SkinFriction
-        self.skin = None if self.p.hanging else SkinFriction(self.model, self.data, self.p.n_modules)      # chain axes from the zero pose just set by reset()
+        self.skin = None if (self.p.hanging or self.p.floating) else SkinFriction(self.model, self.data, self.p.n_modules)      # chain axes from the zero pose just set by reset()
         self._foot = float(np.max(np.hypot(self.data.xipos[1:, 0], self.data.xipos[1:, 1]))) + 0.15      # radius of the lying body about the origin (+margin)
         self._z0_flat = self.z0 - (0.0 if self.p.terrain is None else self.p.terrain.footprint_height(self._foot))
 
