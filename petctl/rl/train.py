@@ -243,6 +243,10 @@ def train(cfg: EnvConfig, steps: int, n_envs: int, out: Path, seed: int = 0, alg
             wcfg.share_jump = float(os.environ["PETCTL_WATCHDOG_SHARE_JUMP"])
         if os.environ.get("PETCTL_WATCHDOG_METRIC_GAIN"):                  # 'return rises, metric flat' needs a gain above this; S3 experts improve T slowly (a gait takes ~4M steps to appear)
             wcfg.metric_gain = float(os.environ["PETCTL_WATCHDOG_METRIC_GAIN"])
+        ov = Path("data/rl/watchdog_overrides.json")                       # per-session overrides of WatchdogConfig fields (logged in METHOD_REVIEWS.md)
+        if ov.exists():
+            for k, v in json.loads(ov.read_text()).items():
+                setattr(wcfg, k, type(getattr(wcfg, k))(v))
         wd_cbs = [WatchdogCallback(out, cfg=wcfg, baseline=Path(base) if base else None)]
     ls_cbs: list[Any] = []
     if algo == "ppo" and cfg.action_mode == "delta_kp":                  # RL restart: log_std clamped to [-3, -1] (see petctl/rl/logstd.py)
