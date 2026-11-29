@@ -98,6 +98,29 @@ Sim bug fixed the same day: `PetSim.step` wiped external `xfrc_applied` forces (
   - Before the selector is called weak: the PHASE7 bridge test must pass, and the replay must map commands into the world-up frame (swap the left/right gaits, and check forward/back, when inverted or on a side). Otherwise the selector's e > 1 may be an eval bug.
 
 
+## 2026-11-28: S3 curriculum (rl-robotics-expert, after DEV pilot 3 NO-GO; delegated)
+- Overfit arm B passed (T 0.40 / 0.47), so the clock is kept. The mixed task from scratch (pilot 3) shows no learning, so a staged curriculum with warm starts follows.
+- Every stage: warm start from the previous stage's best checkpoint (S3a from data/rl/s3_dev_overfitB2). Then a pilot (10 min wall clock, ~2-3M steps at the measured rate); if the pilot clears the stage's go bar, one full run (<= 1 h).
+- Mix: new families 50% of segments, rehearsal of old families 50%.
+- Stop rule: a pilot NO-GO allows one design change; a second NO-GO at the same stage triggers a method review. No chaining of pilots.
+
+| stage | adds | plant / starts | pilot go bar | stage pass (deterministic, 20 eps per family) |
+|---|---|---|---|---|
+| S3a | forward / back | nominal, upright | each family T >= 0.15 | each family T >= 0.3, both segments >= 0.2 |
+| S3b | left / right | nominal, upright | new families T >= 0.10 | new >= 0.25; old >= 0.8 x their S3a value |
+| S3c | turn L / R | nominal, upright | new >= 0.10 | new >= 0.25; old retained >= 0.8 x |
+| S3d | combined + stop (stop 10%, s_v 0.05, s_w 0.5) | nominal, upright | combined >= 0.05 | combined >= 0.15; S_stop >= 0.5; old >= 0.8 x |
+| S3e | start mix 30 / 12.5 / 12.5 / 15 / 15 / 15 | nominal | M_nonupright >= 0.10 | every start type M >= 0.6 x upright M and >= 0.15 |
+| S3f | ladder: L1 for the pilot, then L2 for the full run | all | M >= bar + 0.05 | the frozen S3 gates (rev. 1a bar) on the L2 / L3 suites |
+
+- Stop shaping: stop is absent in S3a-c; from S3d, cost-only -e with s_v 0.05 m/s and s_w 0.5 rad/s. No positive reward for stillness.
+- Hack tests at every stage pass, on the stage's families and start types:
+  - policies: stand-still, limp, thrash, random, plus the applicable new hack policies;
+  - requirement: M <= 0.05 and Rn <= 0.05, with Rn normalised by (R_stage-policy - R_stand) until the selector bar applies in S3f.
+- Seeds: S3a-e on seed 0. For the S3 claim, seeds 1 and 2 replay the seed-0 schedule (same per-stage step counts, no gate decisions in between); the S3f gates use all 3 seeds.
+- Compute cap: seed 0 <= 6 h, each replay <= 6 h. Captioned video at every stage pass.
+- The learned inverted / side crawl is legitimate (flipping is not a failure; log-rolls count).
+
 ## 2026-11-28: S3 DEV pilot 2 + overfit outcome -> structural fix (rl-robotics-expert)
 - Finding: S1 item 1.5 (the 10-tick SENSOR history) was never built; the policy saw only the last actions plus the current sensors. S1 was therefore NOT passed; this is a required item, not an option. Also: action_rate takes 19% of the reward share, which penalises the oscillation locomotion needs.
 - Decision (b):
@@ -119,3 +142,6 @@ Yield PD + 1 s re-entry ramp (torque cap 0.5 x cap_eff during the overload, targ
 
 ## 2026-11-28: S3 overfit check result (trainer; gate amended POST-HOC by the expert after pilot 1-2, marked so)
 Single fixed command (forward 0.1 m/s), upright, nominal plant, 3M steps (2 x 1.5M, the second warm-started), seed 0, deterministic evaluation over 10 episodes (`scripts/rl/eval_s3_overfit.py`, bootstrap 95% CI). Arm A (10-tick sensor history incl. accelerometer, action_rate weight 0.005): T_seg0 0.188 [0.161, 0.210], T_seg1 0.008 [-0.026, 0.032] = FAIL. Arm B (A + sin/cos clock 0.5 / 1.0 Hz): T_seg0 0.397 [0.356, 0.433], T_seg1 0.473 [0.454, 0.489] = PASS (>= 0.3 / >= 0.2). B beats A beyond the CI, so the clock is KEPT for locomotion (expert's rule). Caveat: arm B's body is inverted for ~197 of 200 ticks in segment 1 (it flips and moves inverted): the metric credits COM velocity regardless of orientation, and the expert ruled a log-roll / inverted crawl counts as locomotion (owner: flipping is not a failure). Runs: data/rl/s3_dev_overfitA1/A2/B1/B2; video docs/media/s3_locomotion/dev_overfitB2/rollouts.mp4 (git-ignored). Next: mixed-start L2 DEV pilot 3 (data/rl/s3_dev_pilot3) with arm B settings.
+
+## 2026-11-28: S3a pilot 1 NO-GO and its one design change (trainer, expert's curriculum rule)
+S3a pilot 1 (forward / back, nominal, upright, warm start data/rl/s3_dev_overfitB2, 1.5M steps), deterministic 20 episodes per family: forward seg0 T 0.116 [0.084, 0.152], seg1 0.382 [0.337, 0.430]; back seg0 -0.103 [-0.137, -0.079], seg1 -0.014 [-0.035, 0.006] (the policy still moves forward when told back). Go bar (each family T >= 0.15) not met: NO-GO. One design change (allowed by the rule): (1) oversample `back` 70 % inside the S3a pool (`--family-weights back:0.7`), (2) pilot budget 3M steps: the plan defines a pilot as <= 10 minutes, the S3 env runs ~5k steps/s, so 10 minutes = ~3M steps; `launch_run.py` MAX_PILOT_STEPS 1.5M -> 3.2M (the 10-minute definition is unchanged). Restarted from the same init (not chained from pilot 1). A second NO-GO at S3a goes to a method review.

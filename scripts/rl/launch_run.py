@@ -15,7 +15,7 @@ import os
 import sys
 from pathlib import Path
 
-MAX_PILOT_STEPS = 1_500_000
+MAX_PILOT_STEPS = 3_200_000      # the plan defines a pilot as <= 10 minutes (1.2-1.8M steps at 2-3k steps/s); the S3 env runs at ~5k steps/s, so 10 minutes = ~3M steps (expert + trainer, 2026-11-28, logged in METHOD_REVIEWS.md)
 
 
 def main() -> int:

@@ -127,7 +127,12 @@ class LocoCmd(Task):
                 if stop_p > 0.0 and rng.random() < stop_p:
                     return "stop"
                 pool = new if (not old or rng.random() < 0.5) else old
-                return str(rng.choice([f for f in pool if f != "stop"] or ["forward"]))
+                pool = [f for f in pool if f != "stop"] or ["forward"]
+                w = str(self.cfg.task_params.get("family_weights", ""))                           # e.g. "back:0.7" oversamples a family inside its pool
+                if w and w.split(":")[0] in pool:
+                    k, v = w.split(":")
+                    return k if rng.random() < float(v) else str(rng.choice([f for f in pool if f != k] or [k]))
+                return str(rng.choice(pool))
             fams = [pick(), pick()]
             sc = {"segments": [{"family": f, "cmd": command_of(f, rng).tolist()} for f in fams]}
         if sc is None:
