@@ -22,7 +22,11 @@ class RightUp(LocoCmd):
         """r = up_dot of this tick (the base class still updates the window history and segment logs)."""
         super().reward(sim, action, prev_action)
         up = float(sim.data.site_xmat[sim.imu_id].reshape(3, 3)[2, 2])
-        return up, {"T": up, "stop": 0.0}
+        flat = 0.0
+        if up >= 0.8:                                                                  # v2: once upright, also be FLAT (joint angles near 0): the locomotion student only starts from a flat straight pose
+            q = (sim.joint_pos() + np.pi) % (2 * np.pi) - np.pi
+            flat = 1.0 - min(float(np.mean(np.abs(q))) / 0.4, 1.0)
+        return up + flat, {"T": up, "stop": 0.0, "flat": flat}
 
     def metrics(self, sim: PetSim) -> dict[str, float]:
         """Watchdog task metric = the current up_dot (higher is better); plus the base diagnostics."""
