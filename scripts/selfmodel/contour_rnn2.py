@@ -55,8 +55,8 @@ def run(job: tuple[float, int, list[float]]) -> dict | None:
     sim, d, g = sc.sim, sc.sim.data, sc.gaits
     sim.reset()
     phi = float(rng.uniform(0, 2 * math.pi)); rr = r + 0.10
-    d.qpos[0], d.qpos[1] = rr * math.cos(phi), rr * math.sin(phi)
     hd = phi + math.pi + math.radians(float(rng.uniform(-15, 15)))
+    d.qpos[0], d.qpos[1] = rr * math.cos(phi) - 0.095 * math.cos(hd), rr * math.sin(phi) - 0.095 * math.sin(hd)       # qpos[0:2] is the ROOT frame, 9.5 cm BEHIND the head (fixed 2026-11-30: rr is the HEAD distance)
     d.qpos[3:7] = [math.cos(hd / 2), 0.0, 0.0, math.sin(hd / 2)]
     sim.step(np.zeros(sc.nj), 0.8)
     g.reset(sim.joint_pos())
@@ -113,11 +113,7 @@ def main() -> None:
     ap.add_argument("--workers", type=int, default=8)
     ap.add_argument("--pop", type=int, default=24)
     a = ap.parse_args()
-    old = np.array(json.loads(Path("data/selfmodel/contour_rnn.json").read_text())["best"])        # v1 weights: NI1 = 14 inputs
-    NI1 = 14
-    Wi1 = old[:NH * NI1].reshape(NH, NI1); rest = old[NH * NI1:]
-    Wi = np.zeros((NH, NI)); Wi[:, :NI1] = Wi1
-    w0 = np.concatenate([Wi.ravel(), rest])
+    w0 = np.array(json.loads(Path("data/selfmodel/contour_rnn2.json").read_text())["best"])         # v2 weights (trained on the overlapping start, generation 110): warm start for the corrected scene
     es = cma.CMAEvolutionStrategy(w0.tolist(), 0.2, {"popsize": a.pop, "seed": 1, "verbose": -9, "CMA_diagonal": True})
     t0, best = time.time(), (-99, None, None)
     with get_context("spawn").Pool(a.workers) as pool:
@@ -130,10 +126,10 @@ def main() -> None:
                 best = (res[i][0], list(cands[i]), res[i])
             if (gen + 1) % 10 == 0:
                 print(f"RNNFOLLOW gen {gen + 1}/{a.gens} best {best[0]:+.2f} circumnavigated {best[2][1]:.2f} contact {best[2][2]:.2f} [{time.time() - t0:.0f}s]", flush=True)
-                Path("data/selfmodel/contour_rnn2.json").write_text(json.dumps({"best": best[1], "gen": gen + 1}))
+                Path("data/selfmodel/contour_rnn2_fixed.json").write_text(json.dumps({"best": best[1], "gen": gen + 1}))
         f1, f2 = score(np.array(best[1]), pool, 900_000, 36), score(np.array(best[1]), pool, 800_000, 36)
         print(f"RNNFOLLOW_DONE FRESH 36 episodes: circumnavigated {f1[1]:.2f} contact {f1[2]:.2f} mean |swept| {f1[3]:.0f} deg | second set {f2[1]:.2f} / {f2[2]:.2f} / {f2[3]:.0f}", flush=True)
-        Path("data/selfmodel/contour_rnn2.json").write_text(json.dumps({"best": best[1], "fresh": f1, "fresh2": f2}))
+        Path("data/selfmodel/contour_rnn2_fixed.json").write_text(json.dumps({"best": best[1], "fresh": f1, "fresh2": f2}))
 
 
 if __name__ == "__main__":

@@ -44,8 +44,8 @@ def run(job: tuple[float, int, list[float], int]) -> dict | None:
     sim, d, g = sc.sim, sc.sim.data, sc.gaits
     sim.reset()
     phi = float(rng.uniform(0, 2 * math.pi)); rr = r + 0.10
-    d.qpos[0], d.qpos[1] = rr * math.cos(phi), rr * math.sin(phi)
     hd = phi + math.pi + math.radians(float(rng.uniform(-15, 15)))
+    d.qpos[0], d.qpos[1] = rr * math.cos(phi) - 0.095 * math.cos(hd), rr * math.sin(phi) - 0.095 * math.sin(hd)       # qpos[0:2] is the ROOT frame, 9.5 cm BEHIND the head (fixed 2026-11-30: rr is the HEAD distance)
     d.qpos[3:7] = [math.cos(hd / 2), 0.0, 0.0, math.sin(hd / 2)]
     sim.step(np.zeros(sc.nj), 0.8)
     g.reset(sim.joint_pos())

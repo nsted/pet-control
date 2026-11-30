@@ -58,10 +58,10 @@ def start_pose(cls: str, info: dict, rng: np.random.Generator) -> tuple[float, f
         yaw, s = info["yaw"], float(rng.choice([-1.0, 1.0]))
         ex, ey = np.array([math.cos(yaw), math.sin(yaw)]), np.array([-math.sin(yaw), math.cos(yaw)])
         t = float(rng.uniform(-0.6, 0.6)) * info["a"]
-        p = t * ex + s * (info["b"] + 0.045) * ey
+        p = t * ex + s * (info["b"] + 0.10) * ey
         return float(p[0]), float(p[1]), math.atan2(*(-s * ey)[::-1]) + psi
     phi = float(rng.uniform(0, 2 * math.pi))
-    p = (info["r"] + 0.045) * np.array([math.cos(phi), math.sin(phi)]) + rng.uniform(-0.015, 0.015, 2)
+    p = (info["r"] + 0.10) * np.array([math.cos(phi), math.sin(phi)]) + rng.uniform(-0.015, 0.015, 2)
     return float(p[0]), float(p[1]), phi + math.pi + psi
 
 
@@ -83,9 +83,12 @@ class ProbeScene(ObstacleScene):
         e.reset(seed=seed)
         sim.model.geom_friction[e.floor_geoms, 0] = e.floor_mu0 * float(rng.uniform(0.9, 1.3))
         x, y, hd = start
-        d.qpos[0], d.qpos[1] = x, y
+        sim.reset()                                                           # straight, zero joints (e.reset leaves the previous episode's curled joints, which the settle then straightened INTO the object)
+        d.qpos[0], d.qpos[1] = x - 0.095 * math.cos(hd), y - 0.095 * math.sin(hd)       # (x, y) is the HEAD; qpos[0:2] is the root frame 9.5 cm behind it (fixed 2026-11-30; before, the head started 5 cm INSIDE the object)
         d.qpos[3:7] = [math.cos(hd / 2), 0.0, 0.0, math.sin(hd / 2)]
         sim.step(np.zeros(self.nj), 0.8)
+        if self.contacts()[0] > 0:
+            return False                                                  # never start touching or overlapping the object
         e.hist.clear(); e._push()
         cmd = np.array([0.14, 0.0, 0.0])
         e.cmd, e.base = cmd, e.prior(cmd); e.target = e.base.copy()

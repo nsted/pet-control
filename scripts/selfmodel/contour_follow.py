@@ -47,7 +47,7 @@ def run(job: tuple[float, int, list[float]]) -> dict | None:
     rr = r + 0.10                                     # the veering forward gait misses a cylinder from 0.30 m (all hand settings scored -9: fewer than 6 valid episodes)
     x, y = rr * math.cos(phi), rr * math.sin(phi)
     hd = phi + math.pi + math.radians(float(rng.uniform(-15, 15)))
-    d.qpos[0], d.qpos[1] = x, y
+    d.qpos[0], d.qpos[1] = x - 0.095 * math.cos(hd), y - 0.095 * math.sin(hd)       # qpos[0:2] is the ROOT frame, 9.5 cm BEHIND the head (fixed 2026-11-30: x, y is where the head should be)
     d.qpos[3:7] = [math.cos(hd / 2), 0.0, 0.0, math.sin(hd / 2)]
     sim.step(np.zeros(sc.nj), 0.8)
     g.reset(sim.joint_pos())
