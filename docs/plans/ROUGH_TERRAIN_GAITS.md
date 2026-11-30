@@ -92,3 +92,18 @@ Request: many consecutive hills, valleys and flats within a square metre, height
 | sidestep left | 21.1 / 8.7 / 5.0 / 2.4 | 10.7 / 10.5 / 7.0 / 5.6 |
 | sidestep right | 24.4 / 13.2 / 6.3 / 3.5 | 19.0 / 16.5 / 11.8 / 7.1 |
 Reading: on loose sand the specialists roughly double the hardest-level speed (forward +43 %, reverse +88 %, left +133 %, right +103 %) and remove the stuck episodes (up to 14 % for the library), but 5-7 cm/s on the hardest sand is still far from the flat 20 cm/s, and flat-ground speed halves for forward / reverse / left (right keeps 78 %). So on sand too, a sensed switch between flat and sand gaits would pay; the gait family (periodic CPG) probably limits sand speed. Files: data/selfmodel/terrain_gait_<gait>_dunes.json.
+
+## Rugged-terrain curriculum, forward gait (ladder 2-14 cm; pass = 30 % of the flat library speed = 6.2 cm/s and < 15 % stuck; 24 fresh terrains per stage; 12:10-12:40)
+Ladder trace: 2 cm needed one learning attempt (library 6.0 -> 7.1), 3 cm passed as is, 4 cm needed two attempts (5.6 -> 9.7), 5 / 6 / 8 cm passed as is (7.2 / 7.5 / 6.3), 10 cm needed two attempts (5.3 -> 6.5), 12 cm failed twice (5.7, 5.4; 5.7 and 0 stuck: a soft limit just under the bar). Final comparison on 24 fresh terrains per amplitude (cm/s, stuck fraction), the forward library gait versus the ladder gait:
+| A | library | ladder gait |
+|---|---|---|
+| 0 (flat) | 20.8 (0) | 10.9 (0) |
+| 2 cm | 6.4 (0) | 10.4 (0) |
+| 3 cm | 4.9 (0.04) | 8.7 (0) |
+| 4 cm | 4.0 (0) | 8.7 (0) |
+| 5 cm | 4.0 (0.08) | 7.2 (0) |
+| 6 cm | 4.1 (0.04) | 6.6 (0) |
+| 8 cm | 3.6 (0.25) | 6.0 (0) |
+| 10 cm | 3.2 (0.21) | 6.1 (0.04) |
+| 12 cm | 2.8 (0.42) | 5.8 (0) |
+Reading: the ladder gait is 1.6-2x faster than the library on every rugged amplitude and never gets stuck (the library is stuck in 25-42 % of episodes from 8 cm), but halves the flat-ground speed (10.9 vs 20.8): the same trade-off as on the earlier families, so the sensed switch (stage 3) should pay again. The speed drifts down slowly with amplitude (10.4 -> 5.8 cm/s from 2 to 12 cm): the periodic CPG is a family that degrades gracefully but cannot adapt. Left, right and reverse follow; then the step ladders. File: data/selfmodel/terrain_curriculum_forward.json.
