@@ -1,5 +1,5 @@
 """Video: the step-climbing curriculum gaits (data/selfmodel/step_curriculum_{up,down}.json), side-on camera. UP: the gait learned for 3 cm and 5 cm, then the gait at the ladder's limit trying 6 cm (fails).
-DOWN: the gaits learned for 3 cm and 8 cm. Each clip = the first of the 16 fixed demonstration starts (heading offsets U(-0.2, 0.2), friction x U(0.9, 1.3)) for the clip's success rate; the caption states the stage's
+DOWN: the gaits learned for 3 cm, 8 cm and 15 cm. Each clip = the first of the 16 fixed demonstration starts (heading offsets U(-0.2, 0.2), friction x U(0.9, 1.3)) for the clip's success rate; the caption states the stage's
 success rate on fresh starts and this run's outcome. docs/media/edge_sensing/steps/step_climbing.mp4
 """
 
@@ -79,7 +79,7 @@ def main() -> None:
     dn = {round(r["h"], 3): r for r in json.loads(Path("data/selfmodel/step_curriculum_down.json").read_text())["rows"]}
     vw = VideoWriter(OUT, (1280, 720), 20)
     st = S.starts(100000, 16)
-    plan = [("up", 0.03, up), ("up", 0.05, up), ("up", 0.06, up), ("down", 0.03, dn), ("down", 0.08, dn)]
+    plan = [("up", 0.03, up), ("up", 0.05, up), ("up", 0.06, up), ("down", 0.03, dn), ("down", 0.08, dn), ("down", 0.15, dn)]
     for mode, h, rows in plan:
         r = rows.get(round(h, 3))
         if r is None:
