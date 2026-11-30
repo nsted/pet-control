@@ -52,3 +52,9 @@ library 20.8 / 14.7 / 10.0 / 7.2 cm/s at levels 0 / 0.5 / 0.8 / 1.0, searched 14
 
 ## Gait switching on mixed terrain, first oracle test (`terrain_switch.py`, flat patches and full-relief hills, 24 s forward walking through the runtime layer, n = 24 arenas, robust forward gait as the hill gait; +- = standard error)
 library fixed 8.4 +- 1.0 cm/s, hill gait fixed 6.9 +- 0.9, ORACLE switch (true patch mask at the body centre) 10.0 +- 1.0. The upper bound of a switch is +19 % over the library gait here (within about 1.2 standard errors at n = 24): not yet a convincing case; rerun at n = 96 with the specialist gait, and read the arena speeds with care (the runtime layer with 1 Hz parameter smoothing is slower than the open-loop evaluation: library 8.4 here vs about 13 expected from the per-level numbers).
+
+## Forward specialist (hills only, levels 0.8 / 1.0; 60 generations x 24 candidates; fresh 36 terrains per level)
+library 20.8 / 14.7 / 10.0 / 7.2 cm/s at levels 0 / 0.5 / 0.8 / 1.0, specialist 16.9 / 15.6 / 13.8 / 10.4 (flat -19 %, level 0.8 +38 %, level 1.0 +44 %, none stuck). Better than the mixed-level (robust) gait at every level. File: data/selfmodel/terrain_gait_forward_spec.json.
+
+## Gait switching on mixed terrain, n = 96 arenas (specialist as the hill gait)
+library fixed 8.5 +- 0.5 cm/s, specialist fixed 7.8 +- 0.4, ORACLE switch 10.8 +- 0.5 (+27 % over the library, +38 % over the specialist; neither fixed gait is best, because the specialist loses on flat patches and the library on hills). Decision rule met: a switch is worth building. Next: can proprioception tell hill from flat (terrain sensor from IMU / torque / tracking-error features), then the sensed switch, then a learned (RL) switch.
