@@ -141,3 +141,13 @@ Reading: a planar slither is 3x slower than the library on flat ground (6.8 vs 2
 | left, curriculum | 12.3, 0 | 7.3, 0.43, 0 % | 4.7, 0.41, 8 % | 3.5, 0.46, 12 % |
 | right, library / curriculum | 24.4 / 4.9, roll 0 | 8.5 / 9.3, 0 | 3.5 / 6.1, 0 | 0.5 / 4.5, 0 |
 Reading: (1) CORRECTION: the library's right sidestep is NOT a rolling gait (roll rate 0; its flip flag means it moves inverted, not rolling): my earlier remark that it was rolling was wrong. (2) The rugged-curriculum FORWARD gait rolls (100 % of flat episodes, 29-50 % on rugged ground) and is the best forward gait there (7.5 / 6.1 / 5.0 vs 3.8 / 3.7 / 3.0); on rugged ground the terrain also rolls the library forward gait (62-71 % of episodes) while it makes 3-4 cm/s. (3) Reverse and right keep 4-6 cm/s at 12 cm WITHOUT rolling, so rolling is one route, not the only one. Test of rolling as a gait family: roll-travel searches under the 7 rad/s ramp (`night_roll.sh`), then their speed across rugged relief.
+
+## Rolling gaits searched explicitly (roll_travel objective under the 7 rad/s ramp, 3 seeds x 1500 evaluations, `night_roll.sh`) versus the others on rugged terrain (`rolling_eval.py`; 2-D speed in cm/s, mean |whole-body roll rate| in brackets; 24 fresh terrains per level)
+| gait | flat | 4 cm | 8 cm | 12 cm |
+|---|---|---|---|---|
+| roll-travel seed 0 (phase lag about pi) | 12.2 (3.7) | 7.8 (2.3) | 7.0 (2.8) | 6.3 (2.5) |
+| roll-travel seed 1 (synchronous roll, no phase lag) | 7.2 (2.0) | 5.5 (0.9) | 3.8 (0.6) | 3.6 (0.5) |
+| roll-travel seed 2 (phase lag about pi) | 11.0 (2.6) | 8.6 (1.9) | 6.1 (1.2) | 4.6 (1.0) |
+| library forward | 21.2 (0) | 5.6 (1.3) | 4.7 (1.3) | 4.3 (1.2) |
+| rugged-curriculum forward | 11.5 (1.1) | 8.8 (1.2) | 6.4 (0.9) | 5.9 (0.7) |
+Reading: rolling is the family that works on rugged terrain, found two independent ways (the rugged curriculum turned the non-rolling library gait into a rolling one on its own; the explicit roll search finds gaits of the same speed). Explicit rolling does NOT beat the curriculum gait by a meaningful margin: seed 0 is about 10 % ahead at 8 and 12 cm, seed 2 about level, seed 1 worse; the difference is within the evaluation noise (24 terrains, no intervals computed). Both are 1.4-1.5x faster than the library at 12 cm (6.3 / 5.9 vs 4.3). Open: the 12 cm limit of the periodic family (roll gaits slow as relief grows: seed 2 12.2 -> 4.6), a closed-loop roll that adapts the wave to the terrain, and rolling as a way to get over steps (a rolling body climbs a step edge by pivoting over it).
