@@ -152,3 +152,6 @@ Arc-gait contour following, CMA-ES over the four timings (20 generations): best 
 | random escape bursts, same duty | 0.63 +- 0.05 | 28.2 s | 10.9 | 54 % |
 | detector + stand, same time | 0.62 +- 0.05 | 28.7 s | 6.9 | 56 % |
 Correction: the tuned routine's 37 % (earlier, smaller samples, tuned on those seeds) regresses to 47 % on fresh seeds; the detector's real advantage over duty-matched random bursts is about 16 points (0.47 vs 0.63, intervals do not overlap), not 17 / 32. Still far from the 5 % target.
+
+## Confirmatory probe study (`probes_v3.pkl`, 300 instances per object, 6 objects, held-out; analysis with FK shape readout)
+Single probes (6-class, chance 0.17): touch 0.65, slide 0.59, scan 0.69, wrap 0.73 (the earlier 100-instance study: 0.57 / 0.55 / 0.63 / 0.68: more training data helps every probe, order unchanged, wrap best). Combinations: touch+wrap 0.75 at 5.8 s, touch+slide 0.70, touch+scan 0.74, touch+scan+wrap 0.77 at 13.8 s, all four 0.77 at 20.8 s. Controls: approach angle alone 0.19, first 4 ticks of contact 0.58 (legitimate first-touch information). Reading: touch followed by wrap carries nearly all of the information (0.75 vs 0.77 for everything), which supports the owner's ordering (wrapping is a strong distinguisher, not needed first or every time).
