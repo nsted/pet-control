@@ -1,7 +1,7 @@
 """Adaptive terrain curriculum for one gait: dense hills, valleys and flats (`generate_rugged`, several per square metre) whose height and depth grow ONLY after the gait has proved itself.
 
 Ladder of amplitudes A (peak height / depth, cm): 2, 3, 4, 5, 6, 8, 10, 12, 14. At each stage:
-  1. PROVE: score the current gait on 24 fresh terrains of amplitude A (14 s, 7 rad/s ramp). Pass = mean speed along the gait direction >= PASS x the library gait's flat speed AND fewer than 15 % of the
+  1. PROVE: score the current gait on 24 fresh terrains of amplitude A (14 s, 7 rad/s ramp). Pass (PASS = 0.3, set after the library baseline: it already makes 7 cm/s at A = 2 cm and 3 cm/s from 6 cm) = mean speed along the gait direction >= PASS x the library gait's flat speed AND fewer than 15 % of the
      episodes stuck / backwards. A passing gait advances without any search.
   2. LEARN: otherwise CMA-ES (warm start from the current gait, sigma 0.07, 16 candidates x 6 terrains per generation, terrains of amplitude A for 2/3 of the episodes and of the previous stage for 1/3 so earlier
      skill is retained), up to 30 generations; the winner is selected on common terrains among {start, final mean, 5 best by fit}; then PROVE again on fresh terrains. Two learning attempts per stage; if the gait
@@ -32,7 +32,7 @@ LO = np.array([PARAM_BOUNDS[k][0] for k in PARAM_NAMES])
 HI = np.array([PARAM_BOUNDS[k][1] for k in PARAM_NAMES])
 DIRECTION = {"forward": lambda r: r.vx, "reverse": lambda r: -r.vx, "left": lambda r: r.vy, "right": lambda r: -r.vy}
 LADDER = (0.02, 0.03, 0.04, 0.05, 0.06, 0.08, 0.10, 0.12, 0.14)
-PASS, STUCK_MAX = 0.5, 0.15
+PASS, STUCK_MAX = 0.3, 0.15
 _S: dict = {}
 
 
