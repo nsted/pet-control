@@ -274,3 +274,40 @@ def generate_terrain(level: float, seed: int, start_radius: float = START_RADIUS
         return Terrain(level, int(seed), float(start_radius), heights, mu, loose, {"bump": np.zeros_like(X), "slope": roll, "rough": rough, "roll": roll, "ridge": ridge})
     heights = bump + slope + rough
     return Terrain(level, int(seed), float(start_radius), heights, mu, loose, {"bump": bump, "slope": slope, "rough": rough})
+
+
+RUGGED_WAVELENGTHS_M = (0.20, 0.32, 0.50)    # dominant feature sizes of the three octaves: several hills, valleys and flats within one square metre
+RUGGED_WEIGHTS = (1.0, 1.0, 0.8)
+RUGGED_BASE_M = 0.20                          # baseline height (valleys are carved down from it, peaks rise above it; limit |relief| <= RUGGED_MAX_AMP_M)
+RUGGED_MAX_AMP_M = 0.18
+
+
+def generate_rugged(amp_m: float, seed: int, flat_frac: float = 0.30, start_radius: float = START_RADIUS_M) -> Terrain:
+    """Dense hills, valleys and flat sections for a curriculum on terrain difficulty (owner request 2026-11-30: many consecutive hills, valleys and flats within a square metre, height and depth raised gradually).
+
+    Three octaves of smoothed noise with feature sizes ``RUGGED_WAVELENGTHS_M`` (0.2-0.5 m) are summed, then a dead zone flattens the smallest ``flat_frac`` of |relief| (so there are flat sections between hills and
+    valleys), and the relief is scaled so that its 99.5th percentile of |height| equals ``amp_m`` (peak height above / depth below the baseline; clipped to ``RUGGED_MAX_AMP_M``). Friction is uniform (``level`` 0: the
+    tile friction equals the floor friction), so only the geometry changes with ``amp_m``; the start disk is flat on the baseline. Deterministic in ``(amp_m, seed)``; a separate function so that ``generate_terrain`` and
+    every earlier result stay byte-identical.
+    """
+    from scipy import ndimage
+
+    amp_m = float(np.clip(amp_m, 0.0, RUGGED_MAX_AMP_M))
+    rng = np.random.default_rng(int(seed))
+    xs = -HALF_M + CELL_M * np.arange(N_PTS)
+    X, Y = np.meshgrid(xs, xs)
+    r0 = np.hypot(X, Y)
+    edge = np.minimum(HALF_M - np.abs(X), HALF_M - np.abs(Y))
+    mask = _smoothstep((r0 - start_radius) / START_BLEND_M) * _smoothstep(edge / EDGE_TAPER_M)
+    field = np.zeros_like(X)
+    for lam, w in zip(RUGGED_WAVELENGTHS_M, RUGGED_WEIGHTS):
+        n = ndimage.gaussian_filter(rng.normal(size=X.shape), sigma=lam / CELL_M / 4.0, mode="reflect")
+        field += w * n / max(float(n.std()), 1e-9)
+    thr = float(np.quantile(np.abs(field), flat_frac))
+    field = np.sign(field) * np.maximum(np.abs(field) - thr, 0.0)               # dead zone: flat sections between the hills and valleys
+    inside = mask > 0.99
+    typ = float(np.percentile(np.abs(field[inside]), 99.5)) if inside.any() else 0.0
+    relief = field * mask * (amp_m / typ if typ > 0 else 0.0)
+    relief = np.clip(relief, -RUGGED_MAX_AMP_M, RUGGED_MAX_AMP_M)
+    heights = (RUGGED_BASE_M + relief) if amp_m > 0 else np.zeros_like(X)
+    return Terrain(0.0, int(seed), float(start_radius), heights, np.ones((3, 3)), np.zeros((3, 3), bool), {"bump": np.zeros_like(X), "slope": relief, "rough": np.zeros_like(X), "roll": relief})
