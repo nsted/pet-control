@@ -31,6 +31,7 @@ import edge_suspect_curve as ESC  # noqa: E402
 import ledge_escape_search as LE  # noqa: E402
 from edge_sim import Wander  # noqa: E402
 
+from petctl.rl.config import MIT_TORQUE_Q_NM  # noqa: E402
 from petctl.rl.cpg import CPG  # noqa: E402
 
 DT, H, HALF, NJ, N = ES.DT, ES.H, ES.HALF, ES.NJ, ES.N
@@ -94,6 +95,7 @@ def run(job: tuple[int, str]) -> dict:
     prev_tgt = sim.joint_pos().copy()
     mode, t_mode, cool = "wander", 0.0, 0.0
     n_trig = n_false = 0
+    t_probe, loud, pri = 0.0, [], 0
     resp_ticks = 0
     path, last = 0.0, d.xipos[sim.m0_id:sim.m0_id + N].mean(0)[:2].copy()
     fell, t_fall = False, None
@@ -112,12 +114,16 @@ def run(job: tuple[int, str]) -> dict:
         if cond not in ("none", "slow") and mode == "wander" and cool <= 0:                                  # conds: none | slow | oracle | detector | detstand (detector, stand instead of escape) | random | randstand
             if cond == "oracle":
                 fire = over >= 1
+            elif cond == "probe":
+                fire = False                                                     # pause-and-probe: handled below (no continuous detector)
             elif cond in ("random", "randstand"):
                 fire = bool(rng.random() < rp["p"])                              # control: escape bursts at random times, no detector
             else:
                 with torch.no_grad():
                     s = float(torch.sigmoid(_W["model"](torch.tensor(((f - _W["mu"]) / _W["sd"])[None], dtype=torch.float32))))
                 fire = s > (_W["thr"] if thr_use is None else thr_use)
+        if cond == "probe" and mode == "wander" and cool <= 0 and i * DT - t_probe >= rp["period"]:
+            mode, t_mode = "pstand", 0.0
         if fire:
             mode, t_mode = "freeze", 0.0
             n_trig += 1
@@ -130,6 +136,26 @@ def run(job: tuple[int, str]) -> dict:
                 ri = int(np.argmax(sc))
                 cpg_e.reset(np.asarray(rp.get("esc", _W["esc"])[ri], float), 0.0)
                 mode, t_mode = "escape", 0.0
+        elif mode == "pstand":                                                       # pause-and-probe step 1: stand still, estimate the resting roll
+            t_mode += DT; resp_ticks += 1
+            tgt = g.step(np.zeros(3))
+            if t_mode >= 0.5:
+                pri = int(np.argmax(_W["centres"] @ up / (np.linalg.norm(up) + 1e-9)))
+                mode, t_mode, loud = "pose", 0.0, []
+        elif mode == "pose":                                                         # step 2: slew to the searched rest posture, hold, read the loudest joint torque
+            t_mode += DT; resp_ticks += 1
+            tgt = prev_tgt + np.clip(np.asarray(rp["probe_q"], float) - prev_tgt, -7.0 * DT, 7.0 * DT)
+            if t_mode >= 1.2:
+                loud.append(float(np.abs(np.round(tau / MIT_TORQUE_Q_NM) * MIT_TORQUE_Q_NM).max()))
+            if t_mode >= 1.7:
+                if float(np.mean(loud)) > rp["probe_thr"][pri]:
+                    n_trig += 1
+                    n_false += int(over == 0 and dist > 0.2)
+                    cpg_e.reset(np.asarray(rp.get("esc", _W["esc"])[pri], float), 0.0)
+                    mode, t_mode = "escape", 0.0
+                else:
+                    mode, t_mode, t_probe = "wander", 0.0, i * DT
+                    g.reset(sim.joint_pos())
         elif mode == "escape":
             t_mode += DT; resp_ticks += 1
             if cond in ("randstand", "detstand"):
@@ -139,6 +165,7 @@ def run(job: tuple[int, str]) -> dict:
                 tgt = prev_tgt + np.clip(raw - prev_tgt, -7.0 * DT, 7.0 * DT)
             if t_mode >= escape_s:
                 mode, t_mode, cool = "wander", 0.0, cooldown_s
+                t_probe = i * DT
                 g.reset(sim.joint_pos())
         else:
             tgt = g.step(cmd)
