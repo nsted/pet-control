@@ -38,3 +38,11 @@ Why not RL first: the earlier pure-RL runs collapsed onto variations of one gait
 | 0.8 | 10.0 | 12.2 |
 | 1.0 | 7.2 | 8.7 |
 Reading: the terrain-trained forward gait is +20 % at levels 0.8 / 1.0 and -44 % on flat ground (-8 % at 0.5): a real trade-off (so a switch is worth having), but the hill gain is small (below the 30 % bar of the decision rule) and 7-9 cm/s is still far from the flat speed. Next: a longer and wider search (more generations, larger population, hill levels only = SPECIALIST) with the common-terrain selection now in the script; if the CPG parametrisation itself limits the hill speed, widen the gait family (e.g. per-joint offsets / a slow-wave variant).
+
+## Stage 1 results for left, right, reverse (25 generations x 16 candidates x 6 terrains; winner chosen on 24 common terrains among the library, the final mean and the 5 best candidates; fresh test 36 unseen terrains per level; cm/s, (stuck-or-backwards fraction))
+| gait | level | library | searched |
+|---|---|---|---|
+| sidestep left | 0.0 / 0.5 / 0.8 / 1.0 | 21.1 / 13.4 (0.06) / 8.4 (0.14) / 6.1 (0.25) | 16.2 / 14.8 (0) / 11.8 (0.03) / 10.5 (0.06) |
+| sidestep right | 0.0 / 0.5 / 0.8 / 1.0 | 24.4 / 19.4 / 10.8 (0.17) / 8.8 (0.25) | 18.0 / 16.8 / 15.2 (0) / 13.6 (0) |
+| reverse | 0.0 / 0.5 / 0.8 / 1.0 | 18.6 / 15.0 / 13.0 / 10.7 (0.03) | 16.2 / 14.3 / 12.2 (0.03) / 9.2 (0.08) |
+Reading: the sidesteps gain +40-70 % on the steep hills (level 0.8-1.0) and the 17-25 % stuck episodes disappear, at -23 to -26 % on flat ground: the trade-off that makes a switch worthwhile (decision rule met for left and right). Reverse is already robust (10.7 cm/s at level 1.0, the search finds nothing better): no terrain variant needed. Forward (old selection code) +20 % on hills / -44 % flat: rerun below with the corrected selection, mixed levels and hills-only (specialist).
