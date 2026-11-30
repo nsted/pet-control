@@ -29,6 +29,8 @@ from petctl.rl.cpg import CPG, PARAM_BOUNDS, PARAM_NAMES  # noqa: E402
 LO = np.array([PARAM_BOUNDS[k][0] for k in PARAM_NAMES])
 HI = np.array([PARAM_BOUNDS[k][1] for k in PARAM_NAMES])
 DT, RATE = 0.05, 7.0
+import os  # noqa: E402
+DURATION = float(os.environ.get("ESCAPE_SECONDS", "4.0"))                 # seconds of the candidate gait (workers inherit the environment)
 N_PLACE = 24
 R7 = R7Gaits()
 
@@ -50,12 +52,13 @@ def place(s, k: int, roll_deg: float, yaw: float) -> bool:
 
 
 def episode(job: tuple) -> dict:
-    params, seed = job
+    params, seed = job[0], job[1]
+    roll_fixed = job[2] if len(job) > 2 else None                                 # optional: fixed resting roll (deg)
     s, rng = E.sim(), np.random.default_rng(seed)
     d = s.data
     s.model.geom_friction[E._S["obs"], 0] = E._S["mu0"] * rng.uniform(0.9, 1.3)
     for _ in range(30):
-        k, roll, yaw = int(rng.integers(1, 3)), float(rng.choice([0.0, 120.0, 240.0])), float(rng.uniform(-math.pi, math.pi))
+        k, roll, yaw = int(rng.integers(1, 3)), float(rng.choice([0.0, 120.0, 240.0])) if roll_fixed is None else float(roll_fixed), float(rng.uniform(-math.pi, math.pi))
         if place(s, k, roll, yaw):
             break
     else:
@@ -72,17 +75,17 @@ def episode(job: tuple) -> dict:
     cpg = CPG(E.NJ, smooth_hz=0.0)
     cpg.reset(np.asarray(params, float), 0.0)
     prev = s.joint_pos().copy()
-    for _ in range(int(4.0 / DT)):
+    for _ in range(int(DURATION / DT)):
         tgt = cpg.step(DT, np.asarray(params, float))
         tgt = prev + np.clip(tgt - prev, -RATE * DT, RATE * DT); prev = tgt
         s.step(tgt, DT)
         p = E.positions(s)
         if p[:, 2].min() < E.H - 0.08 or not np.isfinite(d.qpos).all():
-            return {"ok": True, "rescued": False, "fell": True, "k": k}
+            return {"ok": True, "rescued": False, "fell": True, "k": k, "roll": roll}
     p = E.positions(s)
     over = int(((np.abs(p[:, 0]) > E.HALF) | (np.abs(p[:, 1]) > E.HALF)).sum())
     head_in = float(E.HALF - max(abs(p[0, 0]), abs(p[0, 1])))
-    return {"ok": True, "rescued": bool(over == 0 and head_in >= 0.03), "fell": False, "k": k, "inside": head_in}
+    return {"ok": True, "rescued": bool(over == 0 and head_in >= 0.03), "fell": False, "k": k, "inside": head_in, "roll": roll}
 
 
 def score(params, pool, seed0: int = 0) -> tuple[float, float, int]:
