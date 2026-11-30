@@ -44,9 +44,9 @@ def run(job: tuple[float, int, list[float]]) -> dict | None:
     sim, d, g = sc.sim, sc.sim.data, sc.gaits
     sim.reset()
     phi = float(rng.uniform(0, 2 * math.pi))
-    rr = r + 0.30
+    rr = r + 0.10                                     # the veering forward gait misses a cylinder from 0.30 m (all hand settings scored -9: fewer than 6 valid episodes)
     x, y = rr * math.cos(phi), rr * math.sin(phi)
-    hd = phi + math.pi + math.radians(float(rng.uniform(-30, 30)))
+    hd = phi + math.pi + math.radians(float(rng.uniform(-15, 15)))
     d.qpos[0], d.qpos[1] = x, y
     d.qpos[3:7] = [math.cos(hd / 2), 0.0, 0.0, math.sin(hd / 2)]
     sim.step(np.zeros(sc.nj), 0.8)

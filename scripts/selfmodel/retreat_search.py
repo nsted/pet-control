@@ -1,6 +1,6 @@
 """Stage 3 of the ledge / obstacle behaviour: learn HOW TO BACK AWAY. CMA-ES over a small retreat policy on the rate-limited gaits (r7_gaits.py), in the obstacle arenas.
 
-Episode: the robot starts 0.45 m from a random obstacle facing it and walks forward (r7 forward gait) until FIRST CONTACT. Then the retreat policy runs:
+Episode: the robot starts 0.18 m from a random obstacle facing it and walks forward (r7 forward gait) until FIRST CONTACT (start 0.18 m from the surface: the forward gait veers, from 0.45 m only 30 % of starts made contact). Then the retreat policy runs:
    reverse for t_rev s at rev_scale x 0.14 m/s  ->  turn AWAY from the touching side at turn_rate rad/s for t_turn s  ->  walk forward again for 6 s.
 The touching side comes from the force-weighted contact direction (privileged in this first version; the contact-location layer gives it with 94 % reliability when it commits to a side).
 Success = no obstacle contact in the last 3 s of the forward walk. Score = success rate - 0.03 x (t_rev + t_turn). Baselines: nothing, reverse only, turn only, reverse + turn.
@@ -58,7 +58,7 @@ def episode(job: tuple[int, int, list[float]]) -> dict | None:
         return None
     o = sc.obs[int(rng.integers(0, len(sc.obs)))]
     phi = float(rng.uniform(0, 2 * math.pi))
-    r = max(o[4], o[5]) + 0.45
+    r = max(o[4], o[5]) + 0.18
     x, y = o[1] + r * math.cos(phi), o[2] + r * math.sin(phi)
     if not sc.clear(x, y, margin=0.0):
         return None
@@ -90,7 +90,7 @@ def episode(job: tuple[int, int, list[float]]) -> dict | None:
 
 
 def score(theta: np.ndarray, pool, seed0: int = 0) -> tuple[float, float, int]:
-    jobs = [(LAYOUTS[i % len(LAYOUTS)], seed0 + 17 * i + 1, theta.tolist()) for i in range(N_EP * 2)]
+    jobs = [(LAYOUTS[i % len(LAYOUTS)], seed0 + 17 * i + 1, theta.tolist()) for i in range(N_EP * 3)]
     res = [r for r in pool.map(episode, jobs) if r is not None]
     if len(res) < 6:
         return -1.0, 0.0, len(res)
@@ -101,8 +101,8 @@ def score(theta: np.ndarray, pool, seed0: int = 0) -> tuple[float, float, int]:
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("mode", choices=("baselines", "search"))
-    ap.add_argument("--gens", type=int, default=25)
-    ap.add_argument("--pop", type=int, default=12)
+    ap.add_argument("--gens", type=int, default=15)
+    ap.add_argument("--pop", type=int, default=10)
     ap.add_argument("--workers", type=int, default=5)
     ap.add_argument("--out", type=Path, default=Path("data/selfmodel/retreat_search.json"))
     a = ap.parse_args()
