@@ -133,3 +133,36 @@ Fit on 510 training episodes (10 joint-chain geometries x 15 numbers plus one sh
 Caveats, all of which matter: (1) alignment (rotation, reflection, scale: 7 numbers) is fitted on validation poses, so truth sets the gauge but not the shape; (2) only the selected restart was scored (the others were not saved, so I cannot yet say all restarts find the same shape, only that all reach the same gyro error); (3) sim only, `float_v2`: exact momentum conservation is what makes this work, and the real robot has contacts with air, cables, imperfect IMU timing and unmodelled rotor coupling; (4) the fit assumes identical module masses and one shared diagonal inertia; (5) module orientation was not scored; (6) absolute scale needs another signal (accelerometer or motor torque) or one known length; (7) the head frame's orientation relative to the tail IMU comes from the fit and is not checked against the real IMU mounting. Video: `docs/media/self_model/float_v2/20261129_ident1/learning_own_body_ident1.mp4`.
 
 Next candidates: score all restarts; fit scale from the accelerometer; recover module masses and inertia separately; noise and IMU timing realism; then feed `features()` from the label-free chain (it has the same interface: poses in the head frame up to the gauge).
+
+## What was given vs learned (clarification, 2026-11-29)
+The label-free run (`ident1`) learns VALUES inside a structure I supplied: a serial chain of 11 rigid bodies joined by 10 single-axis hinges, joint k between module k-1 and k (the data's joint numbering), identical modules with one shared inertia, rigid-body physics with zero total angular momentum, IMU on the tail. The model has no surface or prism shape (the boxes in earlier videos were drawn at the sim's size, not learned; the "equivalent inertia box" 3.4 x 3.2 x 2.4 cm vs the sim's 2.9 x 3.5 x 1.75 cm is all it holds about extent) and no contact geometry. Model-only renders: `scripts/selfmodel/view_learned_model.py`, outputs `learned_model_only.mp4`, `learned_vs_truth.png`, `equivalent_box.png`.
+
+Ladder of what could be learned instead of given: (1) geometry values [done, 1.0 cm]; (2) joint ORDER; (3) branching / which modules a joint moves, and hinge-ness; (4) no assumed structure, competing models, active experiment selection.
+
+### Rung 2 result: the joint order is identifiable from the tail gyro (runs `perm_*`, 1 restart x 1200 steps each)
+| Order told to the model | Validation gyro error |
+|---|---|
+| correct | 0.12 % |
+| swap joints 4 and 5 | 13.7 % |
+| swap joints 8 and 9 | 36 % |
+| 3 random orders | 72-85 % |
+Caveat: single short fit per order; a longer fit might narrow the gap for wrong orders, but a 100x gap for one swap says the data carries the order.
+
+### Rung 4 experiment 1: Bongard-style structure search (`scripts/selfmodel/structure_search.py`)
+Population of 6 candidate bodies (joint order + geometry), each predicting the tail gyro under L = 0. Each round: pick the next movement ('active': the one among 24 candidate babbles where the candidates disagree most about the gyro; 'random': control), run it in the sim, refit all candidates on all data, try 2 swap mutations each. 12 rounds, 160-tick segments, same starting data for both arms, 2 seeds. Reported: gyro error and how many chain positions hold the right joint (truth used only to report). Still assumed: hinge joints, serial chain, tail IMU, the physics.
+
+### Rung 4 results (2026-11-29): the joint order was NOT discovered by either search; honest negatives
+Both were run on `float_v2`, truth used only to report positions right. For reference the correct order reaches 0.12 % gyro error.
+
+**(a) Swap-search population, active vs random experiment choice** (`structure_search.py`, 12 rounds, 2370 ticks, 6 candidates, 2 seeds per arm):
+| arm / seed | gyro error start -> end | positions right start -> end (best ever) |
+|---|---|---|
+| active 0 | 61 % -> 28 % | 0 -> 5 (5) |
+| active 1 | 45 % -> 40 % | 1 -> 1 (4) |
+| random 0 | 61 % -> 24 % | 0 -> 2 (3) |
+| random 1 | 45 % -> 34 % | 1 -> 2 (4) |
+No arm found the order. Active selection showed no reliable advantage (2 seeds; better on positions in one seed, worse on gyro error in both). Candidates ended near the diagonal with locally swapped pairs, so the search was the bottleneck: 24 random swap trials of 120 refit steps cannot cover the order space, and a single swap costs ~100x in error, which makes the signal sharp but the search hard. Video: `docs/media/self_model/float_v2/20261129_ss_active0/structure_search_swap12.mp4`.
+
+**(b) Soft permutation (Sinkhorn) learned jointly with the geometry** (`learn_order_soft.py`, 4000 steps, 200k ticks, 3 seeds): 0/10 positions right in all seeds, hardened-order gyro error 68-87 %. While the assignment is soft the fit looks good (soft error 3-20 %) because blending joint angles imitates a geometry without choosing an order; hardening destroys it. Needs an entropy / permutation penalty from the start (untested).
+
+Open options: steepest-descent over the full 45-swap neighbourhood with short refits (about 3 min per step), a hard-permutation penalty in the relaxation, a richer signal (accelerometer or torque) to sharpen the order, or constructing the order position by position. Not decided.

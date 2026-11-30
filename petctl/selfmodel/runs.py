@@ -33,8 +33,11 @@ def new_run(name: str, kind: str, profile_name: str, fingerprint: str, seed: int
                 "interfaces": INTERFACE_VERSIONS, **(extra or {})}
     (path / "manifest.json").write_text(json.dumps(manifest, indent=2))
     root.mkdir(parents=True, exist_ok=True)
-    (root / "latest").unlink(missing_ok=True)
-    (root / "latest").symlink_to(path.name)
+    try:                                                   # parallel runs may race on this convenience link; the run itself is already complete
+        (root / "latest").unlink(missing_ok=True)
+        (root / "latest").symlink_to(path.name)
+    except FileExistsError:
+        pass
     return path
 
 

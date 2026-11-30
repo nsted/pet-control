@@ -87,6 +87,7 @@ def main() -> None:
     ap.add_argument("--lr", type=float, default=2e-2)
     ap.add_argument("--snap-every", type=int, default=150)
     ap.add_argument("--seed", type=int, default=0)
+    ap.add_argument("--perm", default="", help="scramble the joint order the model is told: 'swap:i,j' or 'rand:SEED' (structure-identifiability test)")
     a = ap.parse_args()
     t0 = time.time()
     data_run = Path(a.data)
@@ -96,7 +97,16 @@ def main() -> None:
     d = load_shards(data_run)
     sp = split_episodes(d["mode"], a.seed)
     tr, va, ho = flat(d, sp["train"]), flat(d, sp["val"]), flat(d, sp["heldout"])
-    run = new_run(a.name, "identification", prof.name, prof.fingerprint(), a.seed, {"depends_on": [data_run.name], "method": "label-free: L=0 floating chain -> tail gyro", "restarts": a.restarts, "steps": a.steps})
+    perm = list(range(10))
+    if a.perm.startswith("swap:"):
+        i, j = (int(x) for x in a.perm[5:].split(","))
+        perm[i], perm[j] = perm[j], perm[i]
+    elif a.perm.startswith("rand:"):
+        perm = [int(x) for x in np.random.default_rng(int(a.perm[5:])).permutation(10)]
+    if a.perm:
+        for st in (tr, va, ho):
+            st["q"], st["qd"] = st["q"][:, perm], st["qd"][:, perm]
+    run = new_run(a.name, "identification", prof.name, prof.fingerprint(), a.seed, {"depends_on": [data_run.name], "method": "label-free: L=0 floating chain -> tail gyro", "restarts": a.restarts, "steps": a.steps, "joint_order_told_to_model": perm})
     results, best, best_nmse, best_snaps = [], None, 9e9, None
     for r in range(a.restarts):
         torch.manual_seed(a.seed * 100 + r)
