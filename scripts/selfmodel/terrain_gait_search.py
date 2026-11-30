@@ -54,6 +54,7 @@ def main() -> None:
     es = cma.CMAEvolutionStrategy(np.clip(u0, 0.02, 0.98).tolist(), 0.07, {"bounds": [0, 1], "popsize": 16, "seed": 1, "verbose": -9})
     levels = (0.5, 0.8, 1.0)
     t0, best = time.time(), (-9, None)
+    hist: list[tuple[float, list[float]]] = []
     with get_context("spawn").Pool(a.workers) as pool:
         for gen in range(a.gens):
             cands = es.ask()
@@ -67,10 +68,19 @@ def main() -> None:
             sc = np.array(pool.map(episode, jobs, chunksize=2))
             fit = [float(np.mean(sc[[i for i, o in enumerate(owner) if o == ci]])) for ci in range(len(cands))]
             es.tell(cands, [-f for f in fit])
+            hist += [(fit[ci], (LO + np.clip(c, 0, 1) * (HI - LO)).tolist()) for ci, c in enumerate(cands)]
             i = int(np.argmax(fit))
             if fit[i] > best[0]:
                 best = (fit[i], (LO + np.clip(cands[i], 0, 1) * (HI - LO)).tolist())
             print(f"TSEARCH {a.objective} gen {gen + 1}/{a.gens} best-in-search {best[0] * 100:.1f} cm/s [{time.time() - t0:.0f}s]", flush=True)
+        # selection on a COMMON set of terrains (the per-generation fits use different terrains, so their maximum is a lucky draw): library, the search's final mean and the 5 best candidates by fit
+        pool_c = [("library", lib), ("final mean", (LO + np.clip(es.result.xfavorite, 0, 1) * (HI - LO)).tolist())] + [(f"top{r + 1}", p_) for r, (_, p_) in enumerate(sorted(hist, key=lambda t: -t[0])[:5])]
+        sel = []
+        for nm, p_ in pool_c:
+            sc = pool.map(episode, [(a.objective, p_, lv, 30000 + 13 * k) for lv in (0.5, 0.8, 1.0) for k in range(8)], chunksize=2)
+            sel.append(float(np.mean(sc)))
+            print(f"TSEARCH select {a.objective} {nm}: {sel[-1] * 100:.1f} cm/s", flush=True)
+        best = (max(sel), pool_c[int(np.argmax(sel))][1])
         out = {}
         for name, p in (("library", lib), ("searched", best[1])):
             out[name] = {}
