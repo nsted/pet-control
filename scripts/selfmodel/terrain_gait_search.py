@@ -1,7 +1,7 @@
 """Terrain-robust gait search: CMA-ES over the 11 CPG parameters for one objective, scored on a mixture of ROLLING terrains (hills and valleys), the 7 rad/s ramp, n = 11, 14 s episodes.
 
 Score per candidate = mean over K terrains (levels 0.5 / 0.8 / 1.0, fresh seeds each generation) of the speed along the objective direction minus 0.1 per stuck episode (speed < 2 cm/s); warm start from the
-library gait, sigma 0.2. The best candidate of the final generation's history is re-evaluated on 36 FRESH terrains per level (seeds 5000+, the baseline's seeds) next to the library gait.
+library gait, sigma 0.07 (0.2 scattered the first generation around the library gait with nothing as good as it); the library gait is also scored in generation 1 as a reference. The best candidate of the final generation's history is re-evaluated on 36 FRESH terrains per level (seeds 5000+, the baseline's seeds) next to the library gait.
 
     python scripts/selfmodel/terrain_gait_search.py forward --workers 8
 """
@@ -51,12 +51,14 @@ def main() -> None:
     a = ap.parse_args()
     lib = max((json.load(open(f)) for f in glob.glob(f"data/rl/gait_search/r7/{a.objective}_n11_s*.json")), key=lambda d: d["score"])["params"]
     u0 = (np.array(lib) - LO) / (HI - LO)
-    es = cma.CMAEvolutionStrategy(np.clip(u0, 0.02, 0.98).tolist(), 0.2, {"bounds": [0, 1], "popsize": 16, "seed": 1, "verbose": -9})
+    es = cma.CMAEvolutionStrategy(np.clip(u0, 0.02, 0.98).tolist(), 0.07, {"bounds": [0, 1], "popsize": 16, "seed": 1, "verbose": -9})
     levels = (0.5, 0.8, 1.0)
     t0, best = time.time(), (-9, None)
     with get_context("spawn").Pool(a.workers) as pool:
         for gen in range(a.gens):
             cands = es.ask()
+            if gen == 0:
+                cands[0] = np.clip(u0, 0.0, 1.0)                                # reference: the library gait itself
             jobs, owner = [], []
             for ci, c in enumerate(cands):
                 p = (LO + np.clip(c, 0, 1) * (HI - LO)).tolist()
