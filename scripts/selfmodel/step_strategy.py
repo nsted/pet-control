@@ -35,6 +35,7 @@ from petctl.rl.cpg import CPG, PARAM_BOUNDS, PARAM_NAMES  # noqa: E402
 DT, NJ = S.DT, S.NJ
 LO = np.array([PARAM_BOUNDS[k][0] for k in PARAM_NAMES] + [-math.pi] + [-1.4] * 20 + [0.0, 0.5])
 HI = np.array([PARAM_BOUNDS[k][1] for k in PARAM_NAMES] + [math.pi] + [1.4] * 20 + [1.2, 3.0])
+LO[11], HI[11] = -0.5, 0.5                    # start heading: HEAD-ON to the wall (the periodic ladder had drifted to 70-120 deg = sideways)
 T_FEEL, T_TOTAL = 3.0, 32.0
 LADDER = S.LADDER
 _P: dict = {}
@@ -52,7 +53,7 @@ def rollout(h: float, x: np.ndarray, dyaw: float, mu: float, log: bool = False) 
     sim, z_rest = S.sim_for(h)
     _, _, mods, stat = S._S[(h, "up")]
     m, d = sim.model, sim.data
-    head_geoms = {mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_GEOM, "g0"), mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_GEOM, "g1")}   # the head and the module behind it
+    mod_of = {g_: int(m.geom(g_).name[1:]) for g_ in mods}                                    # geom -> module index (0 = head)
     floor = [g for g in range(m.ngeom) if m.geom_bodyid[g] == 0 and m.geom_type[g] == 0]
     mu0 = m.geom_friction[floor, 0].copy(); m.geom_friction[floor, 0] = mu0 * mu
     try:
@@ -65,18 +66,19 @@ def rollout(h: float, x: np.ndarray, dyaw: float, mu: float, log: bool = False) 
         cpg_pull = CPG(NJ, smooth_hz=0.0); cpg_pull.reset(x[:11], 0.0)
         q_up, q_reach, s_hold, t_place = x[12:22], x[22:32], float(x[32]), float(x[33])
         prev = sim.joint_pos().copy()
-        phase, t_ph, s_star, s_cur, seen, lost_ticks = "approach", 0.0, 1.0, 0.0, False, 0
+        phase, t_ph, s_star, s_cur, seen, lost_ticks, k0 = "approach", 0.0, 1.0, 0.0, False, 0, 99
         best, ok, t_ok, max_x, max_z = 0.0, False, T_TOTAL, -1.0, 0.0
         trace = []
         for i in range(int(T_TOTAL / DT)):
             contacts = [(c.geom1, c.geom2) for c in d.contact[:d.ncon] if (c.geom1 in stat and c.geom2 in mods) or (c.geom2 in stat and c.geom1 in mods)]
-            any_c = len(contacts) > 0
-            head_c = any((a_ in head_geoms or b_ in head_geoms) for a_, b_ in contacts)
+            k_set = {mod_of[a_] if a_ in mods else mod_of[b_] for a_, b_ in contacts}
+            any_c = len(k_set) > 0
+            k_front = min(k_set) if any_c else 99                                                # the front-most module touching the wall (contact LOCATION, what the obstacle detector reports)
             t_ph += DT
             if phase == "approach":
                 tgt = cpg_app.step(DT, lib_forward())
-                if head_c or t_ph > 14.0:                                                   # approach until the HEAD (or the module behind it) touches the wall face; fallback: timeout
-                    phase, t_ph = "feel", 0.0
+                if any_c or t_ph > 14.0:                                                    # approach until contact (any module)
+                    phase, t_ph, k0, seen, lost_ticks = "feel", 0.0, k_front, False, 0
             elif phase == "feel":
                 s_cur = min(t_ph / T_FEEL, 1.0)
                 tgt = s_cur * q_up
@@ -86,10 +88,13 @@ def rollout(h: float, x: np.ndarray, dyaw: float, mu: float, log: bool = False) 
                 else:
                     s_cur = min((t_ph - 0.6) / T_FEEL, 1.0)
                     tgt = s_cur * q_up
-                    if head_c:
-                        seen, lost_ticks = True, 0
-                    elif seen:
+                    if t_ph < 0.7:
+                        k0 = min(k0, k_front)                                                 # front-most contact before the lift starts
+                    elif k_front > k0:                                                        # the front of the body has risen off the wall face (contact receded rearwards / lost)
                         lost_ticks += 1
+                        seen = True
+                    else:
+                        lost_ticks = 0
                     if (seen and lost_ticks >= 4) or s_cur >= 1.0:
                         s_star = max(s_cur, 0.05)
                         phase, t_ph = "place", 0.0
@@ -113,7 +118,7 @@ def rollout(h: float, x: np.ndarray, dyaw: float, mu: float, log: bool = False) 
             if near.any():
                 max_z = max(max_z, float(p[near, 2].max() - z_rest))
             if log and i % 10 == 0:
-                trace.append((round(i * DT, 1), phase, round(float(d.xipos[sim.m0_id, 2] - z_rest) * 100, 1), int(head_c), int(any_c)))
+                trace.append((round(i * DT, 1), phase, round(float(d.xipos[sim.m0_id, 2] - z_rest) * 100, 1), k_front if any_c else -1, len(k_set)))
             if on.all():
                 ok, t_ok = True, i * DT
                 break
@@ -166,9 +171,7 @@ def main() -> None:
     ap.add_argument("--train-heights", type=str, default="", help="comma-separated heights used for learning (default: the current rung and the previous ones); proof still runs on the rung")
     a = ap.parse_args()
     ladder = [float(x) for x in a.ladder.split(",")]
-    prior = [r for r in json.loads(Path("data/selfmodel/step_curriculum_up.json").read_text())["rows"] if r["passed"]]
-    base = prior[-1]["params"]                                    # the periodic ladder's last passed gait: 11 CPG parameters + start heading
-    cur = list(base[:11]) + [base[11]] + [0.0] * 20 + [0.5, 1.5]
+    cur = list(lib_forward()) + [0.0] + [0.0] * 20 + [0.5, 1.5]                  # the library forward gait as the pulling gait, head-on start, neutral lift / reach poses
     if a.resume:
         old = [r for r in json.loads(Path("data/selfmodel/step_strategy.json").read_text())["rows"] if r["passed"]]
         cur = list(old[-1]["params"])

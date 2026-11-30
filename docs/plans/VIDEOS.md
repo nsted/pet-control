@@ -12,7 +12,7 @@ Videos live under `docs/media/` (git-ignored, never committed). Add a row when a
 | Ledge escape gaits by roll | docs/media/edge_sensing/ledge_escape/ledge_escape_by_roll.mp4 | video_ledge_escape.py | OK |
 | Ledge routine (no response vs tuned) | docs/media/edge_sensing/ledge_routine/ledge_routine.mp4 | video_ledge_routine.py | OK |
 | Exploration probes (corrected start; near-chance result) | docs/media/edge_sensing/probes/probes_fixed.mp4 | video_probes.py | OK (probes_test / probes_v2ext are obsolete: overlapping start) |
-| Contour following (learned recurrent policy vs hand-built) | docs/media/edge_sensing/contour/contour_following.mp4 | video_contour.py | OK (165 s: best of 12 fresh starts per radius 6 / 12 / 18 cm, then the hand-built machine on the 12 cm start) |
+| Contour following (learned recurrent policy vs hand-built) | docs/media/edge_sensing/contour/contour_following.mp4 | video_contour.py | RETRACTED (the policy used a world-frame heading signal; see EDGE_AVOIDANCE.md CORRECTION); to be re-rendered with the touch-only policy |
 | Terrain: library on rolling hills (baseline) | docs/media/edge_sensing/terrain/terrain_baseline.mp4 | video_terrain_baseline.py | OK |
 | Terrain: sensed gait switch on a mixed arena | docs/media/edge_sensing/terrain/terrain_switch.mp4 | video_terrain_switch.py | OK |
 | Terrain: rolling-hill specialists vs library (four gaits) | docs/media/edge_sensing/terrain/terrain_rolling.mp4 | video_terrain_families.py rolling | OK (80 s) |
