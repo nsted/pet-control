@@ -48,11 +48,14 @@ def main() -> None:
     ap.add_argument("--workers", type=int, default=8)
     ap.add_argument("--gens", type=int, default=25)
     ap.add_argument("--k", type=int, default=6)
+    ap.add_argument("--pop", type=int, default=16)
+    ap.add_argument("--levels", type=str, default="0.5,0.8,1.0", help="comma-separated terrain levels of the search mix")
+    ap.add_argument("--tag", type=str, default="", help="suffix of the output file (data/selfmodel/terrain_gait_<objective><tag>.json)")
     a = ap.parse_args()
     lib = max((json.load(open(f)) for f in glob.glob(f"data/rl/gait_search/r7/{a.objective}_n11_s*.json")), key=lambda d: d["score"])["params"]
     u0 = (np.array(lib) - LO) / (HI - LO)
-    es = cma.CMAEvolutionStrategy(np.clip(u0, 0.02, 0.98).tolist(), 0.07, {"bounds": [0, 1], "popsize": 16, "seed": 1, "verbose": -9})
-    levels = (0.5, 0.8, 1.0)
+    es = cma.CMAEvolutionStrategy(np.clip(u0, 0.02, 0.98).tolist(), 0.07, {"bounds": [0, 1], "popsize": a.pop, "seed": 1, "verbose": -9})
+    levels = tuple(float(x) for x in a.levels.split(","))
     t0, best = time.time(), (-9, None)
     hist: list[tuple[float, list[float]]] = []
     with get_context("spawn").Pool(a.workers) as pool:
@@ -64,7 +67,7 @@ def main() -> None:
             for ci, c in enumerate(cands):
                 p = (LO + np.clip(c, 0, 1) * (HI - LO)).tolist()
                 for k in range(a.k):
-                    jobs.append((a.objective, p, levels[k % 3], 20000 + gen * 100 + k)); owner.append(ci)
+                    jobs.append((a.objective, p, levels[k % len(levels)], 20000 + gen * 100 + k)); owner.append(ci)
             sc = np.array(pool.map(episode, jobs, chunksize=2))
             fit = [float(np.mean(sc[[i for i, o in enumerate(owner) if o == ci]])) for ci in range(len(cands))]
             es.tell(cands, [-f for f in fit])
@@ -87,7 +90,7 @@ def main() -> None:
             for lv in (0.0, 0.5, 0.8, 1.0):
                 sc = pool.map(episode, [(a.objective, p, lv, 5000 + 17 * k) for k in range(36)], chunksize=2)
                 out[name][lv] = (float(np.mean(sc)), float(np.mean([s < 0.0 for s in sc])))
-        Path(f"data/selfmodel/terrain_gait_{a.objective}.json").write_text(json.dumps({"params": best[1], "library": lib, "fresh": out}, indent=1))
+        Path(f"data/selfmodel/terrain_gait_{a.objective}{a.tag}.json").write_text(json.dumps({"params": best[1], "library": lib, "fresh": out}, indent=1))
         for lv in (0.0, 0.5, 0.8, 1.0):
             print(f"TSEARCH_DONE {a.objective} level {lv}: library {out['library'][lv][0] * 100:5.1f} cm/s (stuck-or-backwards {out['library'][lv][1]:.2f}) | searched {out['searched'][lv][0] * 100:5.1f} cm/s ({out['searched'][lv][1]:.2f})", flush=True)
 

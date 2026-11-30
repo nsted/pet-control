@@ -29,3 +29,12 @@ Do both, in this order, and let a measurement decide how much switching is worth
 2. Decision rule for switching: if a specialist beats the library at level 1.0 by more than about 30 % but loses more than about 15 % on flat ground, a switch is worth training; if one robust gait recovers most of the gap, a switch adds little and a single gait is simpler.
 3. Then train the switch (stage 3) on MIXED arenas (flat patches, gentle hills, steep hills), because that is where the best gait changes along one episode. It is the model-free-RL layer of the plan in PET_PURPOSE.md (primitives scaffolded into a network that blends them) and the action-perception part: observations are proprioceptive only (IMU gravity direction, joint-torque statistics, tracking error, recent speed), actions are the choice of / blend between library gaits (including a "get unstuck" gait: sidesteps get stuck in 8-17 % of hill episodes). Reward = progress along the commanded direction, with the stuck and energy terms; baselines = best fixed gait, oracle selection (true local slope). Compare on held-out terrains.
 Why not RL first: the earlier pure-RL runs collapsed onto variations of one gait; the search gaits are the good part. A small switching policy over good primitives is the version of RL that avoids that.
+
+## Stage 1, forward gait, first search (25 generations x 16 candidates x 6 terrains, mix of levels 0.5 / 0.8 / 1.0, sigma 0.07 warm start; old selection code = the per-generation maximum, a lucky draw; fresh test: 36 unseen terrains per level)
+| level | library | searched |
+|---|---|---|
+| 0.0 (flat) | 20.8 cm/s | 11.6 |
+| 0.5 | 14.7 | 13.6 |
+| 0.8 | 10.0 | 12.2 |
+| 1.0 | 7.2 | 8.7 |
+Reading: the terrain-trained forward gait is +20 % at levels 0.8 / 1.0 and -44 % on flat ground (-8 % at 0.5): a real trade-off (so a switch is worth having), but the hill gain is small (below the 30 % bar of the decision rule) and 7-9 cm/s is still far from the flat speed. Next: a longer and wider search (more generations, larger population, hill levels only = SPECIALIST) with the common-terrain selection now in the script; if the CPG parametrisation itself limits the hill speed, widen the gait family (e.g. per-joint offsets / a slow-wave variant).
