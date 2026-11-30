@@ -26,7 +26,7 @@ import numpy as np
 sys.path.insert(0, ".")
 from petctl.rl.cpg import CPG  # noqa: E402
 from petctl.sim.model_builder import BuildParams, PetSim  # noqa: E402
-from petctl.sim.terrain import generate_rugged  # noqa: E402
+from petctl.sim.terrain import CELL_M, HALF_M, generate_rugged, generate_rugged_mixed  # noqa: E402
 
 DT, NJ, RATE = 0.05, 10, 7.0
 GAIT_NAMES = ("library forward", "curriculum forward", "roll-travel s0", "roll-travel s2")
@@ -43,7 +43,7 @@ def library() -> list[np.ndarray]:
 class GaitBlendEnv(gym.Env):
     metadata = {"render_modes": []}
 
-    def __init__(self, amp_min: float = 0.02, amp_max: float = 0.12, seconds: float = 20.0, force_gait: int | None = None, seed: int = 0) -> None:
+    def __init__(self, amp_min: float = 0.02, amp_max: float = 0.12, seconds: float = 20.0, force_gait: int | None = None, seed: int = 0, mixed: bool = False, oracle: tuple[int, int] | None = None) -> None:
         super().__init__()
         self.lib = library()
         self.K = len(self.lib)
@@ -53,6 +53,7 @@ class GaitBlendEnv(gym.Env):
         self.action_space = gym.spaces.Box(-5.0, 5.0, (self.K + NJ,), np.float32)
         self.obs_dim = 36 * 4 + self.K + 3
         self.observation_space = gym.spaces.Box(-10.0, 10.0, (self.obs_dim,), np.float32)
+        self.mixed, self.oracle, self.mask = mixed, oracle, None            # mixed: flat + rugged patches; oracle = (gait on flat patches, gait on rugged patches), chosen from the TRUE local patch mask (a privileged upper bound, never an input of the policy)
         self.rng = np.random.default_rng(seed)
         self.fixed_amp: float | None = None
         self.fixed_seed: int | None = None
@@ -75,7 +76,11 @@ class GaitBlendEnv(gym.Env):
             self.rng = np.random.default_rng(seed)
         amp = self.fixed_amp if self.fixed_amp is not None else float(self.rng.uniform(self.amp_min, self.amp_max))
         tseed = self.fixed_seed if self.fixed_seed is not None else int(self.rng.integers(2 ** 31 - 1))
-        self.sim.set_terrain(generate_rugged(amp, tseed, flat_start=False))
+        if self.mixed:
+            terr, self.mask = generate_rugged_mixed(amp, tseed)
+            self.sim.set_terrain(terr)
+        else:
+            self.sim.set_terrain(generate_rugged(amp, tseed, flat_start=False))
         self.sim.step(np.zeros(NJ), 1.5)                                          # drop and settle on the rugged ground
         self.cpgs = []
         for p in self.lib:
@@ -91,11 +96,17 @@ class GaitBlendEnv(gym.Env):
     def step(self, action):
         a = np.asarray(action, np.float64)
         switched = 0
-        if self.force is None and self.since >= 1.0:
+        if self.oracle is not None:
+            c = self.sim.data.xipos[self.sim.m0_id:self.sim.m0_id + 11].mean(0)
+            ix = int(np.clip(round((c[0] + HALF_M) / CELL_M), 0, self.mask.shape[1] - 1)); iy = int(np.clip(round((c[1] + HALF_M) / CELL_M), 0, self.mask.shape[0] - 1))
+            g = self.oracle[1] if self.mask[iy, ix] > 0.5 else self.oracle[0]
+            if g != self.gait and self.since >= 1.0:
+                self.gait, self.since = g, 0.0
+        elif self.force is None and self.since >= 1.0:
             g = int(np.argmax(a[:self.K]))
             if g != self.gait:
                 self.gait, self.since, switched = g, 0.0, 1
-        res = 0.0 if self.force is not None else 0.3 * np.clip(a[self.K:], -2.0, 2.0)
+        res = 0.0 if (self.force is not None or self.oracle is not None) else 0.3 * np.clip(a[self.K:], -2.0, 2.0)
         tgts = [c.step(DT, p) for c, p in zip(self.cpgs, self.lib)]
         tgt = tgts[self.gait] + res
         self.prev = self.prev + np.clip(tgt - self.prev, -RATE * DT, RATE * DT)
@@ -108,7 +119,7 @@ class GaitBlendEnv(gym.Env):
         self.dist_prev = dist
         if self.t == int(3.0 / DT):
             self.com_3s = com.copy()
-        pen = 0.05 * float(np.mean(np.clip(a[self.K:], -2, 2) ** 2)) if self.force is None else 0.0
+        pen = 0.05 * float(np.mean(np.clip(a[self.K:], -2, 2) ** 2)) if (self.force is None and self.oracle is None) else 0.0
         r = progress / 0.1 - pen - 0.2 * switched
         self.hist.append(self._sense())
         done = bool(not np.isfinite(d.qpos).all())
@@ -120,9 +131,9 @@ class GaitBlendEnv(gym.Env):
         return self._obs(), float(r), done, trunc, info
 
 
-def make_env(i: int, amin: float, amax: float):
+def make_env(i: int, amin: float, amax: float, mixed: bool = False):
     def f():
-        return GaitBlendEnv(amin, amax, seed=1000 + i)
+        return GaitBlendEnv(amin, amax, seed=1000 + i, mixed=mixed)
     return f
 
 

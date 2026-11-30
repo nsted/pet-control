@@ -311,3 +311,20 @@ def generate_rugged(amp_m: float, seed: int, flat_frac: float = 0.30, start_radi
     relief = np.clip(relief, -RUGGED_MAX_AMP_M, RUGGED_MAX_AMP_M)
     heights = (RUGGED_BASE_M + relief) if amp_m > 0 else np.zeros_like(X)
     return Terrain(0.0, int(seed), float(start_radius), heights, np.ones((3, 3)), np.zeros((3, 3), bool), {"bump": np.zeros_like(X), "slope": relief, "rough": np.zeros_like(X), "roll": relief})
+
+
+def generate_rugged_mixed(amp_m: float, seed: int, patch_scale_m: float = 1.0) -> tuple[Terrain, np.ndarray]:
+    """All-rugged relief (``generate_rugged(..., flat_start=False)``) multiplied by a smooth patch mask: flat patches and rugged patches of about ``patch_scale_m`` (about half the ground is flat), for the gait-switching experiments
+    (owner 2026-11-30: mixed ground after the amplitude ladder). Returns ``(terrain, mask)`` with the mask on the same grid (0 = flat, 1 = full relief); the start has no special flat area. Deterministic in ``(amp_m, seed)``.
+    """
+    import dataclasses
+
+    from scipy import ndimage
+
+    t = generate_rugged(amp_m, seed, flat_start=False)
+    rng = np.random.default_rng(int(seed) + 4242)
+    n = ndimage.gaussian_filter(rng.normal(size=t.heights.shape), sigma=patch_scale_m / CELL_M / 2.5)
+    n = (n - n.mean()) / (n.std() + 1e-9)
+    x = np.clip((n + 0.2) / 0.5, 0.0, 1.0)
+    w = x * x * (3.0 - 2.0 * x)
+    return dataclasses.replace(t, heights=RUGGED_BASE_M + w * (t.heights - RUGGED_BASE_M)), w
