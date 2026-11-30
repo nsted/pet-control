@@ -20,6 +20,6 @@ Videos live under `docs/media/` (git-ignored, never committed). Add a row when a
 | Terrain: rugged curriculum gaits vs library (forward, right) | docs/media/edge_sensing/terrain/terrain_rugged.mp4 | video_terrain_rugged.py | OK |
 | Terrain: rugged curriculum, left and reverse | docs/media/edge_sensing/terrain/terrain_rugged_lr.mp4 | video_terrain_families.py rugged_lr | OK (40 s) |
 | Step climbing, periodic gait ladders (up to 5 cm; down to 15 cm) | docs/media/edge_sensing/steps/step_climbing.mp4 | video_steps.py | OK |
-| Step climbing STRATEGY (approach, feel, hoist, pull) | docs/media/edge_sensing/steps/step_strategy.mp4 | (to write when the ladder ends) | TODO |
+| Step climbing STRATEGY (approach, feel, hoist, pull) | docs/media/edge_sensing/steps/step_strategy.mp4 | video_step_strategy.py | OK (best run = the last passed rung at 1 / 2 / 3 cm; shows the 3 cm failure) |
 | Slither-only search vs library vs curriculum gait | docs/media/edge_sensing/terrain/slither_vs_library.mp4 | (to write when the search ends) | TODO |
 | Pause-and-probe ledge routine, joint escape-gait optimisation, more-seeds gaits, detector on 3x data | (negative controls: the ledge routine video is the best candidate shown) | n/a | n/a |

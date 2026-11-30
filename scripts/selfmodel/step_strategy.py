@@ -48,7 +48,7 @@ def lib_forward() -> np.ndarray:
     return _P["f"]
 
 
-def rollout(h: float, x: np.ndarray, dyaw: float, mu: float, log: bool = False) -> dict:
+def rollout(h: float, x: np.ndarray, dyaw: float, mu: float, log: bool = False, cb=None) -> dict:
     S.MODE["m"] = "up"
     sim, z_rest = S.sim_for(h)
     _, _, mods, stat = S._S[(h, "up")]
@@ -117,6 +117,8 @@ def rollout(h: float, x: np.ndarray, dyaw: float, mu: float, log: bool = False) 
             near = p[:, 0] > 0.2
             if near.any():
                 max_z = max(max_z, float(p[near, 2].max() - z_rest))
+            if cb is not None:
+                cb(sim, i, phase, s_cur if phase == "feel" else s_star, s_star, k_front if any_c else -1, len(k_set), on.all())
             if log and i % 10 == 0:
                 trace.append((round(i * DT, 1), phase, round(float(d.xipos[sim.m0_id, 2] - z_rest) * 100, 1), k_front if any_c else -1, len(k_set)))
             if on.all():
