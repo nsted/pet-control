@@ -142,3 +142,13 @@ Head-to-surface distance every 2 s after first contact: it grows to 0.15-0.30 m 
 Position-memory orbit (`contour_follow_mem.py`: dead-reckon the pose from the gait table with a +-25 % speed error and a drifting heading, remember the touch point, orbit it by sidestepping while the turn gaits keep the head pointed at it): hand settings 0 % circumnavigate, contact 2 % (two settings). Not searched further. Untested hypotheses for the failure: a single guessed object radius cannot fit cylinders of 6 / 12 / 18 cm (the orbit is about the wrong centre); the head-tail chord used as the heading estimate is unreliable while the turn gaits coil the body (the chord does not point where the body goes). Three contour-following variants now fail (fixed-rate timing, arc gaits, position memory): this needs a different formulation (a learned feedback policy with the contact-location features, or an explicit odometry from the self-model), not more timing searches.
 
 Arc-gait contour following, CMA-ES over the four timings (20 generations): best in-search -0.07, FRESH: 0 % circumnavigated, contact fraction 3 % (second fresh set identical). Negative, as the hand settings and the trace predicted: contact is lost within seconds and not regained.
+
+## Confirmatory run, ledge routine, 300 FRESH episodes per condition (`ledge_routine_confirm.py`, 95 % intervals)
+| condition | fell | median time to fall | speed | responding |
+|---|---|---|---|---|
+| no response | 0.99 +- 0.01 | 7.7 s | 17.6 cm/s | 0 % |
+| default routine | 0.83 +- 0.04 | 21.9 s | 11.9 | 35 % |
+| tuned routine | 0.47 +- 0.06 | 35.5 s | 10.2 | 54 % |
+| random escape bursts, same duty | 0.63 +- 0.05 | 28.2 s | 10.9 | 54 % |
+| detector + stand, same time | 0.62 +- 0.05 | 28.7 s | 6.9 | 56 % |
+Correction: the tuned routine's 37 % (earlier, smaller samples, tuned on those seeds) regresses to 47 % on fresh seeds; the detector's real advantage over duty-matched random bursts is about 16 points (0.47 vs 0.63, intervals do not overlap), not 17 / 32. Still far from the 5 % target.

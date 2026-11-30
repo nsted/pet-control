@@ -18,3 +18,13 @@ Branch `feat/self-model-float`; everything committed locally, nothing pushed. De
 
 ## Videos (all under docs/media/edge_sensing/, git-ignored)
 ledge_routine/ledge_routine.mp4 (no response vs tuned routine), rest_test/rest_singularity.mp4, rest_test/rest_best_posture.mp4, obstacle/obstacle_suspect.mp4, probes/probes_v2ext.mp4, gaits/r7_gait_library.mp4, retreat/retreat_comparison.mp4, ledge_escape/ledge_escape_by_roll.mp4.
+
+## Confirmatory run, ledge routine, 300 FRESH episodes per condition (`ledge_routine_confirm.py`, 95 % intervals)
+| condition | fell | median time to fall | speed | responding |
+|---|---|---|---|---|
+| no response | 0.99 +- 0.01 | 7.7 s | 17.6 cm/s | 0 % |
+| default routine | 0.83 +- 0.04 | 21.9 s | 11.9 | 35 % |
+| tuned routine | 0.47 +- 0.06 | 35.5 s | 10.2 | 54 % |
+| random escape bursts, same duty | 0.63 +- 0.05 | 28.2 s | 10.9 | 54 % |
+| detector + stand, same time | 0.62 +- 0.05 | 28.7 s | 6.9 | 56 % |
+Correction: the tuned routine's 37 % (earlier, smaller samples, tuned on those seeds) regresses to 47 % on fresh seeds; the detector's real advantage over duty-matched random bursts is about 16 points (0.47 vs 0.63, intervals do not overlap), not 17 / 32. Still far from the 5 % target.
