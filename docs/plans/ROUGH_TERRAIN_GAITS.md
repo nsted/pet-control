@@ -130,3 +130,14 @@ The CPG family IS a travelling-wave family and the searched forward gait is alre
 | 6 cm | 3.4 | 6.6 | 2.4 | 4.5 |
 | 10 cm | 3.2 | 5.6 | 1.1 | 4.4 |
 Reading: a planar slither is 3x slower than the library on flat ground (6.8 vs 20.8), consistent with the twist-chain geometry (no joint bends the body in one plane by itself; the twist component is part of the propulsion); on rugged terrain the slither searched there is flat (4.4-4.6 cm/s from 3 to 10 cm) and beats the library from 6 cm, but never the curriculum gait (8.2 / 6.6 / 5.6). Slithering is not the missing piece; its steadiness on relief is the interesting property (open: combine a slither-like wave with the twist component at low frequency for the roughest terrain, or a sensed switch).
+
+## Rolling and rugged terrain (owner 2026-11-30: "rolling seems to be useful for rugged terrain"; `rolling_analysis.py`, 24 fresh rugged terrains per level; mean speed along the gait direction, mean |whole-body roll rate| about the long axis, share of episodes with |roll rate| > 1 rad/s)
+| gait | 0 cm | 4 cm | 8 cm | 12 cm |
+|---|---|---|---|---|
+| forward, library | 20.8 cm/s, roll 0, 0 % | 3.8, 1.28 rad/s, 62 % | 3.7, 1.21, 62 % | 3.0, 1.07, 71 % |
+| forward, rugged-curriculum | 10.9, 1.08, 100 % | 7.5, 0.91, 50 % | 6.1, 0.72, 33 % | 5.0, 0.76, 29 % |
+| reverse, library / curriculum | 18.6 / 4.7, roll 0 | 7.2 / 7.8, 0 | 2.0 / 6.1, 0 | 1.1 / 4.0, 0 |
+| left, library | 21.1, 0 | 4.9, 0.78, 33 % | 2.6, 0.87, 42 % | 1.3, 0.90, 38 % |
+| left, curriculum | 12.3, 0 | 7.3, 0.43, 0 % | 4.7, 0.41, 8 % | 3.5, 0.46, 12 % |
+| right, library / curriculum | 24.4 / 4.9, roll 0 | 8.5 / 9.3, 0 | 3.5 / 6.1, 0 | 0.5 / 4.5, 0 |
+Reading: (1) CORRECTION: the library's right sidestep is NOT a rolling gait (roll rate 0; its flip flag means it moves inverted, not rolling): my earlier remark that it was rolling was wrong. (2) The rugged-curriculum FORWARD gait rolls (100 % of flat episodes, 29-50 % on rugged ground) and is the best forward gait there (7.5 / 6.1 / 5.0 vs 3.8 / 3.7 / 3.0); on rugged ground the terrain also rolls the library forward gait (62-71 % of episodes) while it makes 3-4 cm/s. (3) Reverse and right keep 4-6 cm/s at 12 cm WITHOUT rolling, so rolling is one route, not the only one. Test of rolling as a gait family: roll-travel searches under the 7 rad/s ramp (`night_roll.sh`), then their speed across rugged relief.
