@@ -12,13 +12,13 @@ Videos live under `docs/media/` (git-ignored, never committed). Add a row when a
 | Ledge escape gaits by roll | docs/media/edge_sensing/ledge_escape/ledge_escape_by_roll.mp4 | video_ledge_escape.py | OK |
 | Ledge routine (no response vs tuned) | docs/media/edge_sensing/ledge_routine/ledge_routine.mp4 | video_ledge_routine.py | OK |
 | Exploration probes (corrected start; near-chance result) | docs/media/edge_sensing/probes/probes_fixed.mp4 | video_probes.py | OK (probes_test / probes_v2ext are obsolete: overlapping start) |
-| Contour following (learned recurrent policy vs hand-built) | docs/media/edge_sensing/contour/contour_following.mp4 | video_contour.py | TODO |
+| Contour following (learned recurrent policy vs hand-built) | docs/media/edge_sensing/contour/contour_following.mp4 | video_contour.py | OK (165 s: best of 12 fresh starts per radius 6 / 12 / 18 cm, then the hand-built machine on the 12 cm start) |
 | Terrain: library on rolling hills (baseline) | docs/media/edge_sensing/terrain/terrain_baseline.mp4 | video_terrain_baseline.py | OK |
 | Terrain: sensed gait switch on a mixed arena | docs/media/edge_sensing/terrain/terrain_switch.mp4 | video_terrain_switch.py | OK |
-| Terrain: rolling-hill specialists vs library (four gaits) | docs/media/edge_sensing/terrain/terrain_rolling_specialists.mp4 | video_terrain_families.py | TODO |
-| Terrain: dune specialists vs library (four gaits) | docs/media/edge_sensing/terrain/terrain_dunes.mp4 | video_terrain_families.py | TODO |
-| Terrain: rugged curriculum gaits vs library (forward, right) | docs/media/edge_sensing/terrain/terrain_rugged.mp4 | video_terrain_rugged.py | OK (left and reverse: TODO in terrain_families) |
-| Terrain: rugged curriculum, left and reverse | docs/media/edge_sensing/terrain/terrain_rugged_left_reverse.mp4 | video_terrain_families.py | TODO |
+| Terrain: rolling-hill specialists vs library (four gaits) | docs/media/edge_sensing/terrain/terrain_rolling.mp4 | video_terrain_families.py rolling | OK (80 s) |
+| Terrain: dune specialists vs library (four gaits) | docs/media/edge_sensing/terrain/terrain_dunes.mp4 | video_terrain_families.py dunes | OK (80 s) |
+| Terrain: rugged curriculum gaits vs library (forward, right) | docs/media/edge_sensing/terrain/terrain_rugged.mp4 | video_terrain_rugged.py | OK |
+| Terrain: rugged curriculum, left and reverse | docs/media/edge_sensing/terrain/terrain_rugged_lr.mp4 | video_terrain_families.py rugged_lr | OK (40 s) |
 | Step climbing, periodic gait ladders (up to 5 cm; down to 15 cm) | docs/media/edge_sensing/steps/step_climbing.mp4 | video_steps.py | OK |
 | Step climbing STRATEGY (approach, feel, hoist, pull) | docs/media/edge_sensing/steps/step_strategy.mp4 | (to write when the ladder ends) | TODO |
 | Slither-only search vs library vs curriculum gait | docs/media/edge_sensing/terrain/slither_vs_library.mp4 | (to write when the search ends) | TODO |
