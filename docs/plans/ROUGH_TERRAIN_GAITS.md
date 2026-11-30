@@ -151,3 +151,14 @@ Reading: (1) CORRECTION: the library's right sidestep is NOT a rolling gait (rol
 | library forward | 21.2 (0) | 5.6 (1.3) | 4.7 (1.3) | 4.3 (1.2) |
 | rugged-curriculum forward | 11.5 (1.1) | 8.8 (1.2) | 6.4 (0.9) | 5.9 (0.7) |
 Reading: rolling is the family that works on rugged terrain, found two independent ways (the rugged curriculum turned the non-rolling library gait into a rolling one on its own; the explicit roll search finds gaits of the same speed). Explicit rolling does NOT beat the curriculum gait by a meaningful margin: seed 0 is about 10 % ahead at 8 and 12 cm, seed 2 about level, seed 1 worse; the difference is within the evaluation noise (24 terrains, no intervals computed). Both are 1.4-1.5x faster than the library at 12 cm (6.3 / 5.9 vs 4.3). Open: the 12 cm limit of the periodic family (roll gaits slow as relief grows: seed 2 12.2 -> 4.6), a closed-loop roll that adapts the wave to the terrain, and rolling as a way to get over steps (a rolling body climbs a step edge by pivoting over it).
+
+## OWNER RULE (2026-11-30): rugged terrain has NO flat starting point; the whole ground is rugged
+`generate_rugged(amp, seed, flat_start=False)`; the robot is lifted clear of the terrain, dropped and settles on rugged ground. All new rugged-terrain work (RL included) uses it; the earlier curriculum / rolling results used the flat start disk (relief only beyond 0.45 m) and are kept as the easier reference.
+Baseline on the all-rugged terrain (`rugged_all_eval.py`, 24 terrains per cell, 2-D speed, stuck = below 2 cm/s; compare the flat-start numbers above):
+| gait | flat | 4 cm | 8 cm | 12 cm |
+|---|---|---|---|---|
+| library forward | 21.2 | 4.4 (stuck 0.08) | 2.9 (0.21) | 2.5 (0.38) |
+| rugged-curriculum forward | 11.5 | 6.7 (0) | 4.1 (0.04) | 3.4 (0.12) |
+| roll-travel seed 0 | 12.2 | 5.5 (0) | 4.6 (0) | 3.7 (0.12) |
+| roll-travel seed 2 | 11.0 | 7.7 (0) | 5.5 (0.04) | 3.1 (0.21) |
+Starting on rugged ground costs the CMA-ES gaits 25-45 % of their speed (curriculum forward 8.8 / 6.4 / 5.9 -> 6.7 / 4.1 / 3.4); the best of them make 4-5.5 cm/s at 8 cm, 3-4 cm/s at 12 cm with 12-21 % stuck. This is the bar for the RL attempt below.
