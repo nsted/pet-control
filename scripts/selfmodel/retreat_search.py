@@ -3,7 +3,7 @@
 Episode: the robot starts 0.18 m from a random obstacle facing it and walks forward (r7 forward gait) until FIRST CONTACT (start 0.18 m from the surface: the forward gait veers, from 0.45 m only 30 % of starts made contact). Then the retreat policy runs:
    reverse for t_rev s at rev_scale x 0.14 m/s  ->  turn AWAY from the touching side at turn_rate rad/s for t_turn s  ->  walk forward again for 6 s.
 The touching side comes from the force-weighted contact direction (privileged in this first version; the contact-location layer gives it with 94 % reliability when it commits to a side).
-Success = no obstacle contact in the last 3 s of the forward walk. Score = success rate - 0.03 x (t_rev + t_turn). Baselines: nothing, reverse only, turn only, reverse + turn.
+Success (v3, replaces 'no contact at all in the last 3 s of walking on', which counted touching ANY other object in a cluttered arena as a failed retreat): at the end of the back-off + turn the head is >= 0.20 m from the touched obstacle's surface, faces away from it (> 100 deg between the heading and the direction to the obstacle) and is not in contact. Score = success rate - 0.03 x (t_rev + t_turn). Baselines: nothing, reverse only, turn only, reverse + turn.
 
     python scripts/selfmodel/retreat_search.py baselines
     python scripts/selfmodel/retreat_search.py search --gens 25
@@ -77,7 +77,8 @@ def episode(job: tuple[int, int, list[float]]) -> dict | None:
     if not touched:
         return None
     side = bearing_side(sc)
-    seq = [(np.array([-0.14 * rev_scale, 0.0, 0.0]), t_rev), (np.array([0.0, 0.0, -side * turn_rate]), t_turn), (fwd, 6.0)]
+    turn_cmd = np.array([0.0, 0.0, -side * turn_rate])
+    seq = [(np.array([-0.14 * rev_scale, 0.0, 0.0]), t_rev), (turn_cmd, t_turn), (fwd, 0.0)]
     contact_after = []
     for cmd, dur in seq:
         for _ in range(int(round(dur / DT))):
@@ -85,8 +86,15 @@ def episode(job: tuple[int, int, list[float]]) -> dict | None:
             contact_after.append(sc.contacts()[0] > 0)
             if not np.isfinite(d.qpos).all():
                 return None
-    last = np.array(contact_after[-int(3.0 / DT):])
-    return {"success": bool(not last.any()), "contact_frac": float(np.mean(contact_after)), "lay": lay}
+        if cmd is not fwd and cmd is seq[1][0]:                              # end of the turn phase: score the retreat itself
+            head = d.xipos[sc.sim.m0_id][:2]
+            dist = float(np.hypot(head[0] - o[1], head[1] - o[2]) - max(o[4], o[5]))
+            h = d.xmat[sc.sim.m0_id].reshape(3, 3)[:, 0][:2]
+            to_obj = np.array([o[1], o[2]]) - head
+            ang = math.degrees(math.acos(float(np.clip(h @ to_obj / (np.linalg.norm(h) * np.linalg.norm(to_obj) + 1e-9), -1, 1))))
+            ok = dist >= 0.20 and ang > 100.0 and not contact_after[-1]
+            return {"success": bool(ok), "dist": dist, "facing_deg": ang, "contact_frac": float(np.mean(contact_after)), "lay": lay}
+    return None
 
 
 def score(theta: np.ndarray, pool, seed0: int = 0) -> tuple[float, float, int]:
@@ -104,7 +112,7 @@ def main() -> None:
     ap.add_argument("--gens", type=int, default=15)
     ap.add_argument("--pop", type=int, default=10)
     ap.add_argument("--workers", type=int, default=5)
-    ap.add_argument("--out", type=Path, default=Path("data/selfmodel/retreat_search.json"))
+    ap.add_argument("--out", type=Path, default=Path("data/selfmodel/retreat_search_v3.json"))
     a = ap.parse_args()
     t0 = time.time()
     with get_context("spawn").Pool(a.workers) as pool:
