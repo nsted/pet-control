@@ -35,6 +35,7 @@ from petctl.rl.cpg import CPG  # noqa: E402
 DT, H, HALF, NJ, N = ES.DT, ES.H, ES.HALF, ES.NJ, ES.N
 WIN = 10
 _W: dict = {}
+_CB = None                                                            # optional per-tick hook (video): _CB(sim, mode, i, over, fell)
 
 
 class OnlineFeatures:
@@ -143,6 +144,8 @@ def run(job: tuple[int, str]) -> dict:
             cool = max(0.0, cool - DT)
         prev_tgt = tgt
         sim.step(tgt, DT)
+        if _CB is not None:
+            _CB(sim, mode, i, over, False)
         c = d.xipos[sim.m0_id:sim.m0_id + N].mean(0)[:2]
         path += float(np.linalg.norm(c - last)); last = c.copy()
         if d.xipos[sim.m0_id:sim.m0_id + N][:, 2].min() < H - 0.08 or not np.isfinite(d.qpos).all():
