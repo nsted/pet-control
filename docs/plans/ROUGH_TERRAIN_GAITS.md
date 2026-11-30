@@ -83,3 +83,12 @@ Request: many consecutive hills, valleys and flats within a square metre, height
 - New generator `petctl/sim/terrain.py: generate_rugged(amp_m, seed, flat_frac)`: three octaves with feature sizes 0.20 / 0.32 / 0.50 m, a dead zone flattening 30 % of the relief (flat sections between hills and valleys), 99.5th-percentile relief = amp_m (up to 18 cm), uniform friction; slopes (99.5th percentile): about 25 deg at 4 cm, 43 deg at 8 cm, 59 deg at 14 cm. Separate from `generate_terrain` (earlier results unchanged).
 - Library forward gait on it (cm/s; flat 20.8): 2 cm about 7, 6 cm about 3, 10 cm about 2, 14 cm about 2.5. The terrain is now genuinely hard from the first rung.
 - Curriculum `scripts/selfmodel/terrain_curriculum.py`: ladder A = 2, 3, 4, 5, 6, 8, 10, 12, 14 cm; PROVE (24 fresh terrains: speed >= 30 % of the library's flat speed, < 15 % stuck, the bar set after the baseline) before advancing; otherwise LEARN (CMA-ES warm-started from the current gait, 2/3 current-amplitude and 1/3 previous-amplitude terrains for retention, up to 2 x 30 generations); the ladder stops where the gait cannot pass (the limit). Chain: `night_curriculum.sh` (forward, left, right, reverse), after the dune searches.
+
+## Dune-specialist gaits (40 generations x 20 candidates, mixed dune levels 0.35 / 0.7 / 1.0; fresh 36 unseen terrains per level; cm/s at levels 0 / 0.35 / 0.7 / 1.0)
+| gait | library | dune specialist |
+|---|---|---|
+| forward | 20.8 / 5.8 / 3.8 / 3.7 | 8.5 / 8.4 / 5.7 / 5.3 |
+| reverse | 18.6 / 11.5 / 5.9 / 3.3 | 6.1 / 12.4 / 9.1 / 6.2 |
+| sidestep left | 21.1 / 8.7 / 5.0 / 2.4 | 10.7 / 10.5 / 7.0 / 5.6 |
+| sidestep right | 24.4 / 13.2 / 6.3 / 3.5 | 19.0 / 16.5 / 11.8 / 7.1 |
+Reading: on loose sand the specialists roughly double the hardest-level speed (forward +43 %, reverse +88 %, left +133 %, right +103 %) and remove the stuck episodes (up to 14 % for the library), but 5-7 cm/s on the hardest sand is still far from the flat 20 cm/s, and flat-ground speed halves for forward / reverse / left (right keeps 78 %). So on sand too, a sensed switch between flat and sand gaits would pay; the gait family (periodic CPG) probably limits sand speed. Files: data/selfmodel/terrain_gait_<gait>_dunes.json.
