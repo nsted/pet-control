@@ -107,3 +107,16 @@ Ladder trace: 2 cm needed one learning attempt (library 6.0 -> 7.1), 3 cm passed
 | 10 cm | 3.2 (0.21) | 6.1 (0.04) |
 | 12 cm | 2.8 (0.42) | 5.8 (0) |
 Reading: the ladder gait is 1.6-2x faster than the library on every rugged amplitude and never gets stuck (the library is stuck in 25-42 % of episodes from 8 cm), but halves the flat-ground speed (10.9 vs 20.8): the same trade-off as on the earlier families, so the sensed switch (stage 3) should pay again. The speed drifts down slowly with amplitude (10.4 -> 5.8 cm/s from 2 to 12 cm): the periodic CPG is a family that degrades gracefully but cannot adapt. Left, right and reverse follow; then the step ladders. File: data/selfmodel/terrain_curriculum_forward.json.
+
+## Rugged-terrain curriculum, left / right / reverse (same protocol; ladder limits: forward 12 cm, left 6 cm, right 8 cm, reverse 10 cm; fresh 24 terrains per amplitude; cm/s, stuck fraction in brackets)
+| A | left library | left ladder | right library | right ladder | reverse library | reverse ladder |
+|---|---|---|---|---|---|---|
+| 0 | 21.1 (0) | 12.3 (0) | 24.4 (0) | 4.9 (0) | 18.6 (0) | 4.7 (0) |
+| 2 cm | 10.3 (0) | 10.2 (0) | 12.5 (0) | 7.5 (0) | 11.8 (0.04) | 7.9 (0) |
+| 3 cm | 6.6 (0.04) | 9.4 (0) | 10.5 (0) | 7.3 (0) | 9.5 (0.04) | 8.0 (0) |
+| 4 cm | 5.2 (0.08) | 8.1 (0) | 8.5 (0.08) | 8.0 (0) | 7.8 (0.12) | 8.0 (0) |
+| 5 cm | 4.3 (0.17) | 7.1 (0) | 7.0 (0.08) | 8.2 (0) | 5.4 (0.04) | 6.9 (0) |
+| 6 cm | 3.1 (0.25) | 5.2 (0) | 5.1 (0.12) | 7.9 (0) | 3.6 (0.29) | 6.2 (0) |
+| 8 cm | | | 2.7 (0.33) | 7.2 (0) | 1.3 (0.67) | 5.7 (0) |
+| 10 cm | | | | | 0.9 (0.75) | 4.4 (0) |
+Reading: the library gaits collapse on dense relief (reverse 0.9 cm/s with 75 % stuck at 10 cm), the curriculum gaits keep 4-8 cm/s and never get stuck; the price is flat-ground speed (right 4.9 vs 24.4, reverse 4.7 vs 18.6, left 12.3 vs 21.1): the ladder gaits are rugged specialists, so the flat / rugged switch (stage 3) is where the combined skill comes from. The right and reverse ladder gaits lose most of their flat speed because flat ground is not in the learning mix; a retained flat anchor in the learning terrains would keep more of it (open improvement). Files: data/selfmodel/terrain_curriculum_<gait>.json. Video: docs/media/edge_sensing/terrain/terrain_rugged.mp4.
