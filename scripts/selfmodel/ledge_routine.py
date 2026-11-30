@@ -11,6 +11,7 @@ fraction of time spent responding, path length.
 from __future__ import annotations
 
 import json
+import os
 import math
 import sys
 from collections import deque
@@ -155,10 +156,10 @@ def run(job: tuple[int, str]) -> dict:
 
 
 def build() -> tuple:
-    z = np.load("data/selfmodel/edge_wander_r7.npz")
+    data = os.environ.get("LEDGE_DATA", "data/selfmodel/edge_wander_r7.npz")          # default: the original 400 episodes (320 train / 80 calibration)
     ed.LOOK = 20
-    X, Y, O = ed.load(Path("data/selfmodel/edge_wander_r7.npz"))
-    ntr = 320
+    X, Y, O = ed.load(Path(data))
+    ntr = int(os.environ.get("LEDGE_NTR", 320))
     Xtr = np.concatenate(X[:ntr]); mu, sd = Xtr.mean(0), Xtr.std(0) + 1e-6
     ytr = np.concatenate(Y[:ntr])
     net = ERP.mlp_fit((Xtr - mu) / sd, ytr, pos_w=torch.tensor((1 - ytr.mean()) / max(ytr.mean(), 1e-3)), seed=0, hidden=64)

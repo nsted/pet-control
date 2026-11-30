@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import sys
 from multiprocessing import get_context
 from pathlib import Path
@@ -17,8 +18,11 @@ def main() -> None:
     net, mu, sd, thr, centres, esc_params, sc, Y, O = LR.build()
     tuned = json.loads(Path("data/selfmodel/ledge_routine_tune.json").read_text())["best"]
     seeds = list(range(110000, 110300))
+    only = os.environ.get("CONFIRM_ONLY")
     conds = [("no response", "none", {}), ("default routine (freeze 1 s, escape 4 s, cool-down 3 s, 0.18 FA/s threshold)", "detector", {}), ("tuned routine", "detector", tuned),
              ("random escape bursts, duty matched (p 0.047)", "random", {**tuned, "p": 0.047}), ("detector + stand for the same time", "detstand", tuned)]
+    if only:
+        conds = [c for c in conds if c[1] in only.split(",") and c[0] != "default routine (freeze 1 s, escape 4 s, cool-down 3 s, 0.18 FA/s threshold)" or (c[1] in only.split(",") and "tuned" in c[0])]
     with get_context("spawn").Pool(8, initializer=LR.init_worker, initargs=({k: v for k, v in net.state_dict().items()}, mu, sd, thr, centres, esc_params)) as pool:
         for name, cond, rp in conds:
             res = pool.map(LR.run, [(s, cond, rp) for s in seeds])
