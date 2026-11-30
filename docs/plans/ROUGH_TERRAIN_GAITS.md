@@ -120,3 +120,13 @@ Reading: the ladder gait is 1.6-2x faster than the library on every rugged ampli
 | 8 cm | | | 2.7 (0.33) | 7.2 (0) | 1.3 (0.67) | 5.7 (0) |
 | 10 cm | | | | | 0.9 (0.75) | 4.4 (0) |
 Reading: the library gaits collapse on dense relief (reverse 0.9 cm/s with 75 % stuck at 10 cm), the curriculum gaits keep 4-8 cm/s and never get stuck; the price is flat-ground speed (right 4.9 vs 24.4, reverse 4.7 vs 18.6, left 12.3 vs 21.1): the ladder gaits are rugged specialists, so the flat / rugged switch (stage 3) is where the combined skill comes from. The right and reverse ladder gaits lose most of their flat speed because flat ground is not in the learning mix; a retained flat anchor in the learning terrains would keep more of it (open improvement). Files: data/selfmodel/terrain_curriculum_<gait>.json. Video: docs/media/edge_sensing/terrain/terrain_rugged.mp4.
+
+## Why no forward "slither"? (owner question 2026-11-30; `slither_search.py`)
+The CPG family IS a travelling-wave family and the searched forward gait is already a body-length yaw wave (f 1.96 Hz and yaw amplitude 1.5 at their bounds; phase lag -1.77 rad per pair; twist amplitude 0.2 with a twist bias that selects the plane); the 7 rad/s joint-rate limit is saturated (a 0.75 rad swing at 2 Hz needs about 9 rad/s). Test of a PURE planar slither (twist amplitude and twist taper 0, CMA-ES over the other 8 parameters from three random starts) on 24 fresh terrains per level (cm/s):
+| relief | library | rugged-curriculum gait | slither searched on flat | slither searched on rugged 6 cm |
+|---|---|---|---|---|
+| 0 (flat) | 20.8 | 10.9 | 6.8 | 4.1 |
+| 3 cm | 4.8 | 8.2 | 4.2 | 4.6 |
+| 6 cm | 3.4 | 6.6 | 2.4 | 4.5 |
+| 10 cm | 3.2 | 5.6 | 1.1 | 4.4 |
+Reading: a planar slither is 3x slower than the library on flat ground (6.8 vs 20.8), consistent with the twist-chain geometry (no joint bends the body in one plane by itself; the twist component is part of the propulsion); on rugged terrain the slither searched there is flat (4.4-4.6 cm/s from 3 to 10 cm) and beats the library from 6 cm, but never the curriculum gait (8.2 / 6.6 / 5.6). Slithering is not the missing piece; its steadiness on relief is the interesting property (open: combine a slither-like wave with the twist component at low frequency for the roughest terrain, or a sensed switch).
