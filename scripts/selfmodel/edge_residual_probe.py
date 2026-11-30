@@ -19,7 +19,8 @@ import torch
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "rl"))
 import edge_detector as ed  # noqa: E402
 
-DATA = Path("data/rl/edge/wander_data2.npz")
+import os  # noqa: E402
+DATA = Path(os.environ.get("EDGE_DATA", "data/rl/edge/wander_data2.npz"))
 torch.set_num_threads(4)
 
 
