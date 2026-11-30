@@ -26,7 +26,7 @@ CAP = 0.5
 DATA_DEFAULT = Path("data/selfmodel/obstacle_wander.npz")
 HALF = 1.2                                    # arena half size (m)
 N = 11
-KEYS = ("tau", "err", "qd", "up", "gyro", "phase", "params", "n_contact", "mask", "cpos", "dist_obs")
+KEYS = ("tau", "err", "qd", "up", "gyro", "phase", "params", "n_contact", "mask", "cpos", "dist_obs", "mod_u", "mod_fn", "head_R")
 
 
 def layout(seed: int) -> tuple[tuple, tuple, list]:
@@ -77,22 +77,34 @@ class ObstacleScene:
     def clear(self, x: float, y: float, margin: float = 0.35) -> bool:
         return abs(x) < HALF - 0.3 and abs(y) < HALF - 0.3 and all(math.hypot(x - cx, y - cy) > rr + margin for cx, cy, rr in self.circles)
 
-    def contacts(self) -> tuple[int, np.ndarray, np.ndarray]:
-        """(# modules touching an obstacle / wall, boolean mask over modules, mean contact point in the head frame)."""
-        d = self.sim.data
+    def contacts(self) -> tuple[int, np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+        """(# modules touching an obstacle / wall, boolean mask, mean contact point in the head frame, per-module force-weighted unit vector pointing from the module TOWARD the obstacle (world frame, zeros when
+        free), per-module summed normal force (N))."""
+        import mujoco
+        d, m = self.sim.data, self.sim.model
         mask = np.zeros(N, bool); pts = []
-        for c in d.contact[:d.ncon]:
+        U, FN = np.zeros((N, 3)), np.zeros(N)
+        f6 = np.zeros(6)
+        for i, c in enumerate(d.contact[:d.ncon]):
             a, b = int(c.geom1), int(c.geom2)
             if a in self.static and b in self.mod_of_geom:
-                mask[self.mod_of_geom[b]] = True; pts.append(c.pos.copy())
+                mod, sign = self.mod_of_geom[b], -1.0                  # frame normal points geom1 -> geom2 = obstacle -> module; we want module -> obstacle
             elif b in self.static and a in self.mod_of_geom:
-                mask[self.mod_of_geom[a]] = True; pts.append(c.pos.copy())
+                mod, sign = self.mod_of_geom[a], 1.0
+            else:
+                continue
+            mujoco.mj_contactForce(m, d, i, f6)
+            fn = max(float(f6[0]), 0.0)
+            mask[mod] = True; pts.append(c.pos.copy())
+            U[mod] += (fn + 1e-6) * sign * np.asarray(c.frame[:3]); FN[mod] += fn
+        nz = mask
+        U[nz] /= np.linalg.norm(U[nz], axis=1, keepdims=True) + 1e-9
         if pts:
             R = d.xmat[self.sim.m0_id].reshape(3, 3)
             cp = R.T @ (np.mean(pts, axis=0) - d.xipos[self.sim.m0_id])
         else:
             cp = np.zeros(3)
-        return int(mask.sum()), mask, cp
+        return int(mask.sum()), mask, cp, U, FN
 
     def run(self, seed: int, seconds: float = 40.0, frame_cb=None) -> dict[str, np.ndarray]:
         e, sim, d = self.env, self.sim, self.sim.data
@@ -120,11 +132,11 @@ class ObstacleScene:
                 e.cmd, e.base = cmd, e.prior(cmd)
                 e.target = e.base.copy()
                 cmd_prev = cmd.copy()
-            n_c, mask, cp = self.contacts()
+            n_c, mask, cp, mod_u, mod_fn = self.contacts()
             head = d.xipos[sim.m0_id][:2]
             dist = min([abs(math.hypot(head[0] - o[1], head[1] - o[2]) - max(o[4], o[5])) for o in self.obs] + [HALF - max(abs(head[0]), abs(head[1]))])
             for k, v in (("tau", tau), ("err", e.last_tgt - q), ("qd", qd), ("up", up), ("gyro", d.sensor("gyro").data.copy()), ("phase", np.array([math.sin(e.cpg.phase), math.cos(e.cpg.phase)])),
-                         ("params", e.cpg.x.copy()), ("n_contact", n_c), ("mask", mask), ("cpos", cp), ("dist_obs", dist)):
+                         ("params", e.cpg.x.copy()), ("n_contact", n_c), ("mask", mask), ("cpos", cp), ("dist_obs", dist), ("mod_u", mod_u), ("mod_fn", mod_fn), ("head_R", d.xmat[sim.m0_id].copy())):
                 out[k].append(v)
             if frame_cb is not None:
                 frame_cb(self, i)
