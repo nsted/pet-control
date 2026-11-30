@@ -73,12 +73,15 @@ def main() -> None:
     y = np.array([CLASSES.index(k[0]) for k in keys]); fold = np.array([k[1] % 5 for k in keys])
     P = {}
     out = {"n_instances": len(keys), "probes": {}}
-    Xg = np.array([[by[k]["touch"]["info"].get("psi", 0.0), by[k]["touch"]["start"][2] - by[k]["touch"]["info"].get("yaw", 0.0)] for k in keys])
-    pg = np.zeros(len(keys), int)
-    for f in range(5):
-        rf = RandomForestClassifier(200, random_state=0).fit(Xg[fold != f], y[fold != f]); pg[fold == f] = rf.predict(Xg[fold == f])
-    out["leakage_control_accuracy"] = float(np.mean(pg == y))
-    print(f"LEAKAGE CONTROL: classifying from the approach angle alone gives {np.mean(pg == y):.2f} (chance {1 / len(CLASSES):.2f}; should be near chance)")
+    ctrl = {"approach angle alone": np.array([[by[k]["touch"]["info"].get("psi", 0.0)] for k in keys]),
+            "state in the first 4 ticks of contact (legitimate first-touch information)": np.array([list(np.abs(by[k]["touch"]["err"][:4]).mean(0)) + list(np.abs(by[k]["touch"]["tau"][:4]).mean(0)) + list(by[k]["touch"]["up"][:4].mean(0)) for k in keys])}
+    out["controls"] = {}
+    for cname, Xg in ctrl.items():
+        pg = np.zeros(len(keys), int)
+        for f in range(5):
+            rf = RandomForestClassifier(200, random_state=0).fit(Xg[fold != f], y[fold != f]); pg[fold == f] = rf.predict(Xg[fold == f])
+        out["controls"][cname] = float(np.mean(pg == y))
+        print(f"CONTROL {cname}: accuracy {np.mean(pg == y):.2f} (chance {1 / len(CLASSES):.2f})")
     for p in PROBES:
         X = np.stack([feats(by[k][p]) for k in keys]); X = np.nan_to_num(X)
         prob = np.zeros((len(keys), len(CLASSES)))
