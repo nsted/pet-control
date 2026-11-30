@@ -20,7 +20,8 @@ import edge_detector as ed  # noqa: E402
 from edge_residual_probe import auc, ema, mlp_fit, pred  # noqa: E402
 from edge_suspect_curve import edges, fire_signal  # noqa: E402
 
-DATA = Path("data/selfmodel/obstacle_wander.npz")
+import os  # noqa: E402
+DATA = Path(os.environ.get("OBS_DATA", "data/selfmodel/obstacle_wander2.npz"))
 DT = 0.05
 TRAIN_LAYOUTS = 32
 

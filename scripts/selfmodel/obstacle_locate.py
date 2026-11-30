@@ -19,8 +19,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "rl"))
 import edge_detector as ed  # noqa: E402
 from edge_residual_probe import auc  # noqa: E402
 
-DATA = Path("data/selfmodel/obstacle_wander2.npz")
-CACHE = Path("data/selfmodel/obstacle_feats2.npz")
+import os  # noqa: E402
+DATA = Path(os.environ.get("OBS_DATA", "data/selfmodel/obstacle_wander2.npz"))
+CACHE = DATA.with_name(DATA.stem + "_feats.npz")
 N = 11
 
 
