@@ -52,7 +52,7 @@ def rollout(h: float, x: np.ndarray, dyaw: float, mu: float, log: bool = False) 
     sim, z_rest = S.sim_for(h)
     _, _, mods, stat = S._S[(h, "up")]
     m, d = sim.model, sim.data
-    head_geom = mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_GEOM, "g0")
+    head_geoms = {mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_GEOM, "g0"), mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_GEOM, "g1")}   # the head and the module behind it
     floor = [g for g in range(m.ngeom) if m.geom_bodyid[g] == 0 and m.geom_type[g] == 0]
     mu0 = m.geom_friction[floor, 0].copy(); m.geom_friction[floor, 0] = mu0 * mu
     try:
@@ -71,11 +71,11 @@ def rollout(h: float, x: np.ndarray, dyaw: float, mu: float, log: bool = False) 
         for i in range(int(T_TOTAL / DT)):
             contacts = [(c.geom1, c.geom2) for c in d.contact[:d.ncon] if (c.geom1 in stat and c.geom2 in mods) or (c.geom2 in stat and c.geom1 in mods)]
             any_c = len(contacts) > 0
-            head_c = any(head_geom in pair for pair in contacts)
+            head_c = any((a_ in head_geoms or b_ in head_geoms) for a_, b_ in contacts)
             t_ph += DT
             if phase == "approach":
                 tgt = cpg_app.step(DT, lib_forward())
-                if any_c or t_ph > 14.0:
+                if head_c or t_ph > 14.0:                                                   # approach until the HEAD (or the module behind it) touches the wall face; fallback: timeout
                     phase, t_ph = "feel", 0.0
             elif phase == "feel":
                 s_cur = min(t_ph / T_FEEL, 1.0)
@@ -162,12 +162,17 @@ def main() -> None:
     ap.add_argument("--workers", type=int, default=8)
     ap.add_argument("--gens", type=int, default=25)
     ap.add_argument("--ladder", type=str, default=",".join(str(x) for x in LADDER))
+    ap.add_argument("--resume", action="store_true", help="start from the last passed row of data/selfmodel/step_strategy.json instead of the periodic ladder's gait")
     ap.add_argument("--train-heights", type=str, default="", help="comma-separated heights used for learning (default: the current rung and the previous ones); proof still runs on the rung")
     a = ap.parse_args()
     ladder = [float(x) for x in a.ladder.split(",")]
     prior = [r for r in json.loads(Path("data/selfmodel/step_curriculum_up.json").read_text())["rows"] if r["passed"]]
     base = prior[-1]["params"]                                    # the periodic ladder's last passed gait: 11 CPG parameters + start heading
     cur = list(base[:11]) + [base[11]] + [0.0] * 20 + [0.5, 1.5]
+    if a.resume:
+        old = [r for r in json.loads(Path("data/selfmodel/step_strategy.json").read_text())["rows"] if r["passed"]]
+        cur = list(old[-1]["params"])
+        print(f"STRAT resume from the last passed row (H = {old[-1]['h'] * 100:.0f} cm)", flush=True)
     t0, rows = time.time(), []
     with get_context("spawn").Pool(a.workers) as pool:
         for si, h in enumerate(ladder):
