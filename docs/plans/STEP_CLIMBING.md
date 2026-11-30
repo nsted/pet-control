@@ -13,3 +13,14 @@ UP: succeeds at 1 cm (2/3), fails at 3 cm and above (0/3). DOWN: all heights pas
 
 ## Queue
 Runs after the rugged-terrain curriculum (`night_steps.sh`): up ladder, then down ladder. Later: a learned closed-loop version (proprioceptive: the step edge is felt as a torque / tracking-error signature), combining climbing with the contact detector and the recurrent policy.
+
+## Result: climbing UP with the periodic CPG family (`step_curriculum.py --mode up`, 13:44-13:58)
+| step height | success on 16 fresh starts | how |
+|---|---|---|
+| 1 cm | 81 % | library 56 -> one learning attempt |
+| 2 cm | 100 % | library-seeded gait 12 % -> one attempt |
+| 3 cm | 88 % | 69 % -> one attempt |
+| 4 cm | 88 % | passed without learning |
+| 5 cm | 75 % | 0 % -> one attempt |
+| 6 cm | 0 % | two attempts failed (selection scores 0.45 / 0.79, shaped score only): LIMIT |
+So an open-loop periodic gait, learned step by step, climbs to 5 cm (the earlier single-shot searches could not even do 3 cm with this family and aimed at 12 cm); 6 cm and above need a different kind of movement. File: data/selfmodel/step_curriculum_up.json. Next lever: a STAGED primitive (approach with the CPG; when the head touches the step, switch to a learned lift pose for a learned time, then resume the CPG to pull the body over): genome = CPG 11 + start heading + lift pose 10 + lift time 1 = 23 parameters, warm-started from the 5 cm gait with a neutral (zero) lift pose, ladder 5, 6, 8, 10, 12, 15 cm. The head-lift statics (about 19 cm at the 0.5 N.m cap) say the pose exists.
