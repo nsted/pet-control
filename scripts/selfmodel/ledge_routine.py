@@ -103,11 +103,15 @@ def run(job: tuple[int, str]) -> dict:
         over = int(((np.abs(p[:, 0]) > HALF) | (np.abs(p[:, 1]) > HALF)).sum())
         dist = float(HALF - max(abs(p[:, :2].mean(0)[0]), abs(p[:, :2].mean(0)[1])))
         cmd = np.asarray(ctrl.step({"t": i * DT}, {}), float)
+        if cond == "slow":
+            cmd = cmd * rp.get("scale", 1.0)                                   # control: same wander, slower, no detector
         f = feat(tau, prev_tgt - q, qd, up, gyro, np.array([math.sin(g.phase), math.cos(g.phase)]), g.params)
         fire = False
-        if cond != "none" and mode == "wander" and cool <= 0:
+        if cond not in ("none", "slow") and mode == "wander" and cool <= 0:                                  # conds: none | slow | oracle | detector | detstand (detector, stand instead of escape) | random | randstand
             if cond == "oracle":
                 fire = over >= 1
+            elif cond in ("random", "randstand"):
+                fire = bool(rng.random() < rp["p"])                              # control: escape bursts at random times, no detector
             else:
                 with torch.no_grad():
                     s = float(torch.sigmoid(_W["model"](torch.tensor(((f - _W["mu"]) / _W["sd"])[None], dtype=torch.float32))))
@@ -126,8 +130,11 @@ def run(job: tuple[int, str]) -> dict:
                 mode, t_mode = "escape", 0.0
         elif mode == "escape":
             t_mode += DT; resp_ticks += 1
-            raw = cpg_e.step(DT, np.asarray(cpg_e.x, float))
-            tgt = prev_tgt + np.clip(raw - prev_tgt, -7.0 * DT, 7.0 * DT)
+            if cond in ("randstand", "detstand"):
+                tgt = g.step(np.zeros(3))                                        # control: just stand for the escape time
+            else:
+                raw = cpg_e.step(DT, np.asarray(cpg_e.x, float))
+                tgt = prev_tgt + np.clip(raw - prev_tgt, -7.0 * DT, 7.0 * DT)
             if t_mode >= escape_s:
                 mode, t_mode, cool = "wander", 0.0, cooldown_s
                 g.reset(sim.joint_pos())
