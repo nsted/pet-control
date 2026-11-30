@@ -30,8 +30,8 @@ def place(s, q_hold: np.ndarray, k: int, roll_deg: float, yaw: float = 0.0) -> N
     d.qpos[3:7] = qh
     d.qpos[0:3] = [0.0, 0.0, s.z0 + E.H + 0.03]
     mujoco.mj_forward(s.model, d)
-    d.qpos[0] = 0.0 if k == 0 else E.HALF + 0.004 - np.sort(E.positions(s)[:, 0])[::-1][k - 1]
-    d.qpos[0] = d.qpos[0] if k else -0.25
+    xs = np.sort(E.positions(s)[:, 0])[::-1]
+    d.qpos[0] = (E.HALF - 0.07 - xs[0]) if k == 0 else (E.HALF + 0.004 - xs[k - 1])       # supported: head 7 cm inside the edge (in view); k modules: their centres just beyond it
     mujoco.mj_forward(s.model, d)
 
 
