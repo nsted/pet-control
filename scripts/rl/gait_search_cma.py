@@ -46,7 +46,8 @@ def work(args: tuple[int, str, list[float], float]) -> tuple[float, dict]:
     n, objective, u, seconds = args
     if n not in _SIM:
         _SIM[n] = build_sim(n)
-    r = evaluate_gait(decode(np.array(u)), n, seconds=seconds, sim=_SIM[n])
+    rate = float(os.environ["PETCTL_RATE_LIMIT"]) if os.environ.get("PETCTL_RATE_LIMIT") else None          # rad/s per joint target (deployable ramp); unset = unlimited (old behaviour)
+    r = evaluate_gait(decode(np.array(u)), n, seconds=seconds, sim=_SIM[n], max_target_rate=rate)
     if not r.ok:
         return -1.0, r.to_dict()
     return OBJECTIVES[objective](r) - 0.5 * r.sat_frac * 0.1, r.to_dict()

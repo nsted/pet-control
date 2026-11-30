@@ -72,8 +72,11 @@ def _heading(sim: PetSim) -> tuple[np.ndarray, np.ndarray, float]:
 
 
 def evaluate_gait(params: CPGParams | np.ndarray, n_modules: int, seconds: float = 12.0, warmup_s: float = 3.0, cap_nm: float = 0.5, friction: float = 1.0,
-                  sim: PetSim | None = None, phase0: float = 0.0, smooth_hz: float = 0.0, start_orient: float | None = None) -> GaitResult:
-    """Roll ``params`` out for ``seconds`` (metrics over the window after ``warmup_s``). ``sim``: reuse a built sim (reset here); ``smooth_hz`` 0 = parameters applied instantly."""
+                  sim: PetSim | None = None, phase0: float = 0.0, smooth_hz: float = 0.0, start_orient: float | None = None, max_target_rate: float | None = None) -> GaitResult:
+    """Roll ``params`` out for ``seconds`` (metrics over the window after ``warmup_s``). ``sim``: reuse a built sim (reset here); ``smooth_hz`` 0 = parameters applied instantly.
+
+    ``max_target_rate`` (rad/s, default None = unlimited, the behaviour of every result before 2026-11-30): per-joint limit on how fast the commanded target may move, the deployable protective ramp (owner kept 7 rad/s).
+    """
     nj = n_modules - 1
     sim = sim or build_sim(n_modules, cap_nm, friction)
     sim.reset()
@@ -95,8 +98,13 @@ def evaluate_gait(params: CPGParams | np.ndarray, n_modules: int, seconds: float
     com, yaw, roll, qs, taus, sat, cur_mean, cur_peak, mech = [], [], [], [], [], [], [], [], 0.0
     up_min, ok = 1.0, True
     bus.begin_tick()
+    prev_tgt = sim.joint_pos().copy()
+    max_step = None if max_target_rate is None else float(max_target_rate) * CONTROL_DT
     for k in range(n):
         tgt = cpg.step(CONTROL_DT, params)
+        if max_step is not None:
+            tgt = prev_tgt + np.clip(tgt - prev_tgt, -max_step, max_step)
+            prev_tgt = tgt
         sim.step(tgt, CONTROL_DT)
         tick = bus.end_tick()
         if not np.all(np.isfinite(d.qpos)):

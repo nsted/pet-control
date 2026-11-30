@@ -48,9 +48,9 @@ def layout(seed: int) -> tuple[tuple, tuple, list]:
 class ObstacleScene:
     """One arena layout; ``run`` plays one wander episode and records per-tick arrays."""
 
-    def __init__(self, layout_seed: int) -> None:
+    def __init__(self, layout_seed: int = 0, obs: tuple | None = None, walls: tuple | None = None) -> None:
         self.nj = N - 1
-        self.obs, self.walls, self.circles = layout(layout_seed)
+        self.obs, self.walls, self.circles = layout(layout_seed) if obs is None else (tuple(obs), tuple(walls or ()), [])
         self.env = CPGEnv(n_modules=N, randomise=False, use_prior=True, scale_f=True, episode_s=1e4, cmd_s=1e6, mask_s=0.0)
         self.sim = PetSim(BuildParams(n_modules=N, cap_nm=(CAP,) * self.nj, dt=0.004, obstacles=self.obs, walls=self.walls))
         e, m = self.env, self.sim.model
