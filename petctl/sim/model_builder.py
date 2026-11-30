@@ -60,6 +60,7 @@ class BuildParams:
     floor_solref: tuple[float, float] = (0.004, 1.0)
     impratio: float = 10.0
     hanging: bool = False
+    integrator: str = "implicitfast"         # MuJoCo integrator (Euler / RK4 / implicit / implicitfast); the default is what every run before 2026-11-29 used
     floating: bool = False                  # free space: no floor, no gravity, free root joint (self-model experiments; docs/plans/SELF_MODEL_FLOAT.md); incompatible with terrain / obstacles / walls / post
     urdf_dir: str | None = None             # PET_description folder from the Fusion export: use its meshes/joints for the lying model
     self_collide: bool = True               # module-vs-module contact (parent/child pairs are excluded by MuJoCo)
@@ -286,7 +287,7 @@ def build_mjcf(p: BuildParams) -> tuple[str, float]:
     gravity = G * ghat if p.hanging else (np.zeros(3) if p.floating else np.array([0.0, 0.0, -G]))
     L: list[str] = [
         f'<mujoco model="pet"><compiler angle="radian"/>'
-        f'<option timestep="{p.dt}" gravity="{_vec(gravity)}" integrator="implicitfast" cone="elliptic" impratio="{p.impratio}"/>'
+        f'<option timestep="{p.dt}" gravity="{_vec(gravity)}" integrator="{p.integrator}" cone="elliptic" impratio="{p.impratio}"/>'
         ]
     L.append('<asset><texture name="grid" type="2d" builtin="checker" rgb1=".25 .3 .35" rgb2=".18 .22 .27" width="256" height="256"/>'
              '<material name="floor" texture="grid" texrepeat="40 40" reflectance="0.05"/></asset>')

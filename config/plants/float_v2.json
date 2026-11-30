@@ -1,0 +1,18 @@
+{
+  "name": "float_v2",
+  "status": "provisional",
+  "notes": "float_v1 with the RK4 integrator: v1's implicitfast integrator does not conserve momentum at 2 ms (|L| up to 0.43 in fast motion), which corrupts label-free identification; RK4 conserves it (|L|~0). Never edit: a change is a new profile name.",
+  "build": {
+    "n_modules": 11,
+    "floating": true,
+    "self_collide": true,
+    "integrator": "RK4"
+  },
+  "cap_nm": 0.5,
+  "control_hz": 20,
+  "slew_rad_per_tick": 0.35,
+  "noise": {
+    "pos_rad": 0.002,
+    "vel_rad_s": 0.05
+  }
+}

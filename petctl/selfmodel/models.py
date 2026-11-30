@@ -81,6 +81,28 @@ class ChainProbe(nn.Module):
 
     def forward(self, q: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
         """``q`` (B, n_joints) -> ``(pose (B, n+1, 9), zero contact logits)``."""
+        k = self.kinematics(q)
+        return torch.cat([k["p"], k["R"][..., :, 0], k["R"][..., :, 1]], dim=-1), torch.zeros(q.shape[0], self.nj + 1)
+
+    def kinematics(self, q: torch.Tensor) -> dict[str, torch.Tensor]:
+        """Full chain kinematics in the head frame: module COM positions ``p`` (B, n+1, 3), orientations ``R`` (B, n+1, 3, 3), joint axes ``a`` (B, n, 3) and joint origins ``o`` (B, n, 3)."""
+        from petctl.selfmodel.metrics import rot_from_6d
+        B = q.shape[0]
+        ps, Rs, As, Os = [torch.zeros(B, 3)], [torch.eye(3).expand(B, 3, 3)], [], []
+        R, p = Rs[0], ps[0]
+        R0 = rot_from_6d(self.r0)
+        for k in range(self.nj):
+            Rf = R @ R0[k]
+            pf = p + (R @ self.t[k][:, None])[:, :, 0]
+            As.append((Rf @ (self.axis[k] / (self.axis[k].norm() + 1e-9))[:, None])[:, :, 0])
+            Os.append(pf)
+            Rm = Rf @ _rodrigues(self.axis[k], q[:, k])
+            p = pf + (Rm @ self.c[k][:, None])[:, :, 0]
+            R = Rm
+            ps.append(p); Rs.append(R)
+        return {"p": torch.stack(ps, 1), "R": torch.stack(Rs, 1), "a": torch.stack(As, 1), "o": torch.stack(Os, 1)}
+
+    def _forward_old(self, q: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
         from petctl.selfmodel.metrics import rot_from_6d
         B = q.shape[0]
         R = torch.eye(3).expand(B, 3, 3)

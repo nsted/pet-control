@@ -108,3 +108,28 @@ Held-out motion type (pose-hold jumps, never trained on); position = mean module
 | One-step accel NMSE (model; no-change = 1.01) | 0.75 | 1.08 (worse than no-change) |
 
 Forcing the latent to keep the joint configuration makes the shape probe work (4.5 cm, about as good as the raw-history MLP at 3.7 cm) but it reconstructs part of the input, so it is a weak form of self-supervision, and it costs forward-prediction quality on held-out motion. It does not beat the fitted chain (0.09 cm). Decision pending: which latent, if any, RL layers should see; for now `features()` uses the chain poses and contact head (grounded, body frame, gravity-independent).
+
+## Label-free identification (E2b, 2026-11-29)
+Goal: recover the body (shape) from proprioception alone, no pose labels. Method (`petctl/selfmodel/ident.py`, `scripts/selfmodel/ident_label_free.py`): a free-floating body starting at rest has total angular momentum 0, so for a candidate body (the joint-chain geometry from `ChainProbe` plus one shared module inertia) the head's angular velocity follows from the measured joint angles and rates (Theta w_h = -sum(I_k w_k_rel + m r_k x v_k_rel)), hence the tail gyro. Fit the geometry so the predicted gyro matches the measured one; truth is used only to score.
+
+**Plant finding: `float_v1` does not conserve momentum.** Its `implicitfast` integrator at dt = 2 ms leaks angular momentum (|L| up to 0.43, COM drifting at 0.37 m/s in fast babbling) although nothing external acts; the error shrinks with dt, is not from collisions, armature, friction or delay, and vanishes with RK4. New immutable profile `float_v2` = v1 + RK4 (about half the speed, 970 ticks/s); `BuildParams.integrator` added (default unchanged; fingerprints of older profiles stay valid via `LATE_DEFAULTS`). Anything that depends on momentum or dynamics should use v2. This probably affects the ground sims' fidelity in fast motion too (not checked).
+
+**Physics oracle (validates the model before any fitting):** with the labelled chain and the true module inertia, the L = 0 model explains 99.9 % of the tail-gyro variance on `float_v2` (NMSE 0.0008 sine, 0.0015 walk, 0.0011 holds); on `float_v1` only 79-97 % because of the integrator leak. Test: `test_physics_oracle_known_geometry_explains_gyro`.
+
+**Known gauges of the gyro signal** (scoring aligns for them): the orientation of the head frame, mirror chirality, and the overall length scale (it cancels out of w_h). Scoring = similarity alignment (rotation / reflection / scale fitted on validation poses) plus gauge-free pairwise joint-axis angles. The accelerometer (units of m/s^2) or the motor torque would fix the scale; not used yet.
+
+### Result: label-free identification works (run `ident1`, babble3 on `float_v2`, 2026-11-29)
+Fit on 510 training episodes (10 joint-chain geometries x 15 numbers plus one shared module inertia), loss = tail-gyro error only, 4 random restarts x 3000 steps, restart chosen by validation gyro error (no labels).
+
+| | Value |
+|---|---|
+| Validation gyro error (fraction of signal energy), all 4 restarts | 0.0010, 0.0010, 0.0013, 0.0010 |
+| Body-model position error vs truth, after similarity alignment (validation poses) | 1.00 cm mean (per module 0.75-1.37 cm) |
+| Same on HELD-OUT motion type (pose-hold jumps) | 1.08 cm |
+| Pairwise joint-axis angle error (gauge-free) | 0.7 deg |
+| Recovered length scale | 0.195 (the fit is 5.1x too large; the gyro cannot see absolute length, as predicted) |
+| Labelled chain for comparison (`ssl2`) | 0.09 cm |
+
+Caveats, all of which matter: (1) alignment (rotation, reflection, scale: 7 numbers) is fitted on validation poses, so truth sets the gauge but not the shape; (2) only the selected restart was scored (the others were not saved, so I cannot yet say all restarts find the same shape, only that all reach the same gyro error); (3) sim only, `float_v2`: exact momentum conservation is what makes this work, and the real robot has contacts with air, cables, imperfect IMU timing and unmodelled rotor coupling; (4) the fit assumes identical module masses and one shared diagonal inertia; (5) module orientation was not scored; (6) absolute scale needs another signal (accelerometer or motor torque) or one known length; (7) the head frame's orientation relative to the tail IMU comes from the fit and is not checked against the real IMU mounting. Video: `docs/media/self_model/float_v2/20261129_ident1/learning_own_body_ident1.mp4`.
+
+Next candidates: score all restarts; fit scale from the accelerometer; recover module masses and inertia separately; noise and IMU timing realism; then feed `features()` from the label-free chain (it has the same interface: poses in the head frame up to the gauge).

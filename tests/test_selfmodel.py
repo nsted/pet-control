@@ -116,3 +116,53 @@ def test_golden_predictor_reproduces_training_script_numbers():
     assert abs(z["pos_cm_mean"] - res["ssl_z"]["pos_cm_mean"]) < 0.05
     c = evaluate(SelfModelPredictor(pred_run, "chain"), data_run, "heldout")
     assert abs(c["pos_cm_mean"] - res["chain_q"]["pos_cm_mean"]) < 0.01 and c["pos_cm_mean"] < 1.0
+
+
+def test_float_v2_conserves_momentum_where_v1_does_not():
+    """RK4 profile: total momentum stays ~0 in fast babbling (v1's implicitfast leaks |L| ~ 0.4)."""
+    import mujoco
+
+    from petctl.selfmodel.babble import Babbler
+    p2 = load_profile("float_v2")
+    assert p2.build.integrator == "RK4"
+    env = FloatEnv(p2, 0)
+    env.reset()
+    b = Babbler("sine", 10, np.random.default_rng(0))
+    Lmax = Vmax = 0.0
+    for k in range(200):
+        env.step(b.target(k))
+        mujoco.mj_subtreeVel(env.sim.model, env.sim.data)
+        Lmax = max(Lmax, float(np.linalg.norm(env.sim.data.subtree_angmom[1])))
+        Vmax = max(Vmax, float(np.linalg.norm(env.sim.data.subtree_linvel[1])))
+    assert Lmax < 1e-3 and Vmax < 1e-3
+
+
+def test_similarity_align_recovers_rotation_reflection_and_scale():
+    from petctl.selfmodel.ident import similarity_align
+    g = torch.Generator().manual_seed(0)
+    Y = torch.randn(500, 11, 3, generator=g)
+    Q, _ = torch.linalg.qr(torch.randn(3, 3, generator=g))
+    Q = Q @ torch.diag(torch.tensor([1.0, 1.0, -1.0]))          # includes a reflection
+    X = 0.4 * (Y @ Q.T)
+    aligned, G, s = similarity_align(X, Y)
+    assert float((aligned - Y).abs().max()) < 1e-4 and abs(s - 2.5) < 1e-3
+
+
+def test_physics_oracle_known_geometry_explains_gyro():
+    """With the labelled chain and the true module inertia, L = 0 predicts the tail gyro on float_v2 (NMSE < 0.01): the physics model is right."""
+    from petctl.selfmodel.ident import FloatingChain
+    from petctl.selfmodel.babble import Babbler
+    ssl = _newest("*_ssl2")
+    if ssl is None:
+        pytest.skip("no trained run on disk")
+    m = FloatingChain(0)
+    m.chain.load_state_dict(torch.load(ssl / "model.pt", map_location="cpu")["chain"])
+    m.log_inertia.data = torch.log(torch.tensor([0.00051, 0.00038, 0.00069]))
+    env = FloatEnv(load_profile("float_v2"), 0)
+    env.reset()
+    b = Babbler("sine", 10, np.random.default_rng(3))
+    obs = np.array([env.step(b.target(k))[0] for k in range(200)])[3:]
+    X = torch.from_numpy(obs)
+    with torch.no_grad():
+        g = m.gyro(X[:, :10], X[:, 10:20])
+    assert float(((g - X[:, 30:33]) ** 2).sum() / (X[:, 30:33] ** 2).sum()) < 0.01

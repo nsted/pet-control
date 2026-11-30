@@ -14,6 +14,7 @@ from petctl.sim.model_builder import BuildParams, build_mjcf
 
 PLANT_DIR = Path(__file__).resolve().parents[2] / "config" / "plants"
 OBS_SPEC_VERSION = 1       # bump when the raw observation channels in petctl.selfmodel.env change
+LATE_DEFAULTS = {"integrator": "implicitfast"}      # BuildParams fields added after profiles were first fingerprinted: omitted while at the default so older fingerprints stay valid
 
 
 @dataclass
@@ -42,7 +43,7 @@ class PlantProfile:
     def fingerprint(self) -> str:
         """SHA-256 over the profile JSON, the resolved build parameters, the generated MJCF, the MuJoCo version and the observation spec version."""
         xml, _ = build_mjcf(self.build)
-        blob = json.dumps({"raw": self.raw, "build": {k: repr(v) for k, v in sorted(self.build.__dict__.items())}, "mjcf": hashlib.sha256(xml.encode()).hexdigest(),
+        blob = json.dumps({"raw": self.raw, "build": {k: repr(v) for k, v in sorted(self.build.__dict__.items()) if not (k in LATE_DEFAULTS and v == LATE_DEFAULTS[k])}, "mjcf": hashlib.sha256(xml.encode()).hexdigest(),
                            "mujoco": mujoco.__version__, "obs_spec": OBS_SPEC_VERSION}, sort_keys=True)
         return hashlib.sha256(blob.encode()).hexdigest()
 
