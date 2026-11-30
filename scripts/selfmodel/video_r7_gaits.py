@@ -20,11 +20,11 @@ from petctl.sim.model_builder import BuildParams, PetSim  # noqa: E402
 
 DT = 0.05
 OUT = Path("docs/media/edge_sensing/gaits/r7_gait_library.mp4")
-TITLES = {"forward": "FORWARD", "reverse": "REVERSE", "left": "SIDESTEP LEFT", "right": "SIDESTEP RIGHT", "turn_left": "TURN LEFT", "turn_right": "TURN RIGHT"}
+TITLES = {"arc_left": "CURVE LEFT (forward while turning)", "arc_right": "CURVE RIGHT (forward while turning)", "forward": "FORWARD", "reverse": "REVERSE", "left": "SIDESTEP LEFT", "right": "SIDESTEP RIGHT", "turn_left": "TURN LEFT", "turn_right": "TURN RIGHT"}
 
 
 def main() -> None:
-    g = R7Gaits()
+    g = R7Gaits(["data/rl/gait_search/r7", "data/rl/gait_search/r7b"])
     sim = PetSim(BuildParams(n_modules=11, cap_nm=(0.5,) * 10, dt=0.004))
     m, d = sim.model, sim.data
     W, H = 1280, 720
