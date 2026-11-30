@@ -52,7 +52,7 @@ def scene(r: float, with_cyl: bool):
     return _SC[key]
 
 
-def episode(r, seed, w, with_cyl, t_pre_ticks=None, blind=False):
+def episode(r, seed, w, with_cyl, t_pre_ticks=None, blind=False, cb=None):
     """(swept deg, contact fraction, pre-walk ticks) or None."""
     sc = scene(r, with_cyl)
     Wi, Wh, b, Wo, bo = unpack(np.asarray(w, float))
@@ -96,6 +96,8 @@ def episode(r, seed, w, with_cyl, t_pre_ticks=None, blind=False):
         sim.step(tgt, DT)
         hp = d.xipos[sim.m0_id]
         angs.append(math.atan2(hp[1], hp[0])); cont.append(c[0] > 0)
+        if cb is not None:
+            cb(sc, i, ACTIONS[ai], c[0] > 0, abs(math.degrees(float(np.unwrap(np.array([ang0] + angs))[-1] - ang0))))
         if not np.isfinite(d.qpos).all():
             return None
     sw = np.unwrap(np.array([ang0] + angs))
