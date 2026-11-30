@@ -7,9 +7,9 @@ action-perception inseparability comes in.
 
 ## Stages
 - [x] 0. Baseline (done 09:50): the r7 library on rolling terrain at levels 0 / 0.35 / 0.7 / 1.0 (`scripts/selfmodel/terrain_baseline.py`, 12 unseen terrains per level). Flipping is not a failure (rolling gaits flip by design): read speed and stuck rate.
-- [ ] 1. Terrain-robust gaits: CMA-ES per objective (forward, reverse, left, right; turns first if the baseline shows they degrade) on a mixture of rolling terrains (levels 0.5 / 0.8 / 1.0, fresh terrains each generation, warm start from the library), score = mean speed along the heading with a stuck penalty; compare with the library on 24 fresh terrains per level (`scripts/selfmodel/terrain_gait_search.py`).
+- [x] 1. Terrain-robust gaits (done 11:15: sidesteps +40-70 %, forward specialist +44 % on steep hills, reverse already robust): CMA-ES per objective (forward, reverse, left, right; turns first if the baseline shows they degrade) on a mixture of rolling terrains (levels 0.5 / 0.8 / 1.0, fresh terrains each generation, warm start from the library), score = mean speed along the heading with a stuck penalty; compare with the library on 24 fresh terrains per level (`scripts/selfmodel/terrain_gait_search.py`).
 - [ ] 2. Harder families beyond hills and valleys: dunes (loose sand, low friction), ridge rings, mixed friction tiles; same search, same fresh-terrain protocol.
-- [ ] 3. Sensing and selection: proprioceptive roughness / tilt features (IMU gravity direction, torque variance, tracking error) decide between the flat gait and the terrain gait; end-to-end measure on mixed arenas (flat patches + hills).
+- [~] 3. Sensing and selection (forward done: sensed switch matches the oracle; sidesteps and command following open): proprioceptive roughness / tilt features (IMU gravity direction, torque variance, tracking error) decide between the flat gait and the terrain gait; end-to-end measure on mixed arenas (flat patches + hills).
 - [ ] 4. Integrate into the runtime layer (`R7Gaits`: terrain variants and a selector) and the videos.
 
 ## Stage 0 result (12 unseen terrains per level, 14 s, mean speed along the gait direction; level 0 = flat)
@@ -68,3 +68,5 @@ Sensor (MLP, trained on 96 mixed arenas with random gait switching, tested on 24
 | ORACLE switch (true patch mask) | 10.8 +- 0.5 | 58 % |
 | SENSED switch | 11.1 +- 0.4 | 60 % |
 The proprioceptive switch matches the oracle (+31 % over the library gait, +42 % over the specialist) without any privileged terrain information: a first working example of action-perception coupling for gait selection. Since a simple threshold rule on the sensor already reaches the oracle, an RL-trained switch has little to add for forward walking on this terrain family; where RL could add value is the command-following case (several directions, turns, sticking) and harder terrain (dunes, ridges, loose sand). Next: sidestep variants in the same switch, a command-following test, dunes / ridges, a video.
+
+Per-arena spread of the sensed switch (24 of the 96 arenas, seeds 40000 + 7k): the switch beats the library gait in 16 arenas and loses in 8 (worst -5.5 cm/s, best +11.4); the mean gain is real but individual arenas vary a lot, and the hill estimate sometimes lags the true terrain (false alarms after leaving hills). Video: `docs/media/edge_sensing/terrain/terrain_switch.mp4` (arena 40091, a typical case: library +242 cm vs sensed switch +290 cm in 24 s, with the live estimate in the caption). Sensor weights: data/selfmodel/terrain_sensor_spec.pt.
