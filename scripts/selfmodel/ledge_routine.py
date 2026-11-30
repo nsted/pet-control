@@ -127,7 +127,7 @@ def run(job: tuple[int, str]) -> dict:
             if t_mode >= freeze_s:
                 sc = _W["centres"] @ up / (np.linalg.norm(up) + 1e-9)
                 ri = int(np.argmax(sc))
-                cpg_e.reset(np.asarray(_W["esc"][ri], float), 0.0)
+                cpg_e.reset(np.asarray(rp.get("esc", _W["esc"])[ri], float), 0.0)
                 mode, t_mode = "escape", 0.0
         elif mode == "escape":
             t_mode += DT; resp_ticks += 1

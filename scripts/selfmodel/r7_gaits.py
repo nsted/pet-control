@@ -14,8 +14,8 @@ import numpy as np
 
 from petctl.rl.cpg import CPG
 
-OBJECTIVES = ("forward", "reverse", "left", "right", "turn_left", "turn_right")
-SIGN = {"forward": (1, 0, 0), "reverse": (-1, 0, 0), "left": (0, 1, 0), "right": (0, -1, 0), "turn_left": (0, 0, 1), "turn_right": (0, 0, -1)}
+OBJECTIVES = ("forward", "reverse", "left", "right", "turn_left", "turn_right", "arc_left", "arc_right")
+SIGN = {"arc_left": (1, 0, 1), "arc_right": (1, 0, -1), "forward": (1, 0, 0), "reverse": (-1, 0, 0), "left": (0, 1, 0), "right": (0, -1, 0), "turn_left": (0, 0, 1), "turn_right": (0, 0, -1)}
 RATE = 7.0
 DT = 0.05
 
@@ -23,11 +23,13 @@ DT = 0.05
 class R7Gaits:
     """Gait table + CPG runner."""
 
-    def __init__(self, directory: str = "data/rl/gait_search/r7", n_joints: int = 10, smooth_hz: float = 1.0) -> None:
+    def __init__(self, directory: str | list[str] = "data/rl/gait_search/r7", n_joints: int = 10, smooth_hz: float = 1.0) -> None:
+        """``directory``: one folder or a list of folders of search results (best score per objective across all seeds found)."""
         self.table: dict[str, dict] = {}
+        dirs = [directory] if isinstance(directory, str) else list(directory)
         for obj in OBJECTIVES:
             best = None
-            for f in sorted(glob.glob(f"{directory}/{obj}_n11_s*.json")):
+            for f in sorted(g for d_ in dirs for g in glob.glob(f"{d_}/{obj}_n11_s*.json")):
                 d = json.load(open(f))
                 if best is None or d["score"] > best["score"]:
                     best = d
