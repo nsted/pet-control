@@ -52,3 +52,5 @@ Cause 1: `qpos[0:2]` is the ROOT frame, 9.5 cm BEHIND the head (head = root + 0.
 
 ### Rerun with the corrected start (aimed 40 deg off the line because the r7 forward gait curves right: 24 of 24 approaches reach the cylinder, 0 of 24 at 0-20 deg for the small ones)
 Contact-loss trace (4 episodes): head-to-surface distance 0.05 m at first contact, 0.1-0.4 m after 6-10 s, 0.4-0.8 m after 40 s: the robot still leaves the surface after the first touch (so the diagnosis stands). Arc-gait hand settings: circumnavigated 0 %, contact fraction 3-4 % (as before). The hand-built negative results hold with a proper start; the learned-policy results (12 % / 83 %) must be re-measured (rerun queued in night_fixstart.sh).
+
+Videos: `docs/media/edge_sensing/probes/probes_fixed.mp4` (corrected start, 86 s, scan and wrap on all six objects) REPLACES `probes_v2ext.mp4` and `probes_test.mp4`, which show the overlapping start. Opening frames of obstacle_suspect and retreat_comparison were checked: no overlap.
