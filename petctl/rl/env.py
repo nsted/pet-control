@@ -25,7 +25,7 @@ from petctl.rl.tasks import TASKS
 from petctl.sim.bus import IDLE_ELECTRONICS_A, BusClamp
 from petctl.sim.model_builder import BuildParams, PetSim
 from petctl.sim.shapes import shape_of
-from petctl.sim.terrain import START_RADIUS_M, generate_terrain
+from petctl.sim.terrain import START_RADIUS_M, generate_rugged, generate_terrain
 
 SETTLE_S = 0.75
 RANGE_RUN, SAT_ACTION = 3, 0.95         # action-range diagnostic: wrap-attempt = hug run >= 3 modules; a joint action is saturated at |a| >= 0.95
@@ -333,6 +333,13 @@ class PetEnv(gym.Env):  # type: ignore[type-arg]
             terrain = generate_terrain(level, tseed, max(START_RADIUS_M, self._foot), rolling=self.task.param("terrain_rolling", 0.0) > 0.0, ridges=self.task.param("terrain_ridges", 0.0))
             params = BuildParams(**{**params.__dict__, "terrain": terrain})
             self.privileged["terrain_level"], self.privileged["terrain_seed"] = float(level), float(tseed)
+        ramp = self.task.param("rugged_amp", 0.0)                                       # all-rugged terrain (owner 2026-11-30): dense hills / valleys / flats everywhere, NO flat start; relief (m) drawn per episode in [rugged_amp_min, rugged_amp]
+        if ramp > 0.0:
+            rmin = self.task.param("rugged_amp_min", -1.0)
+            amp_ep = float(np.random.default_rng(int(self._rng.integers(2 ** 31 - 1))).uniform(rmin, ramp)) if 0.0 <= rmin < ramp else float(ramp)
+            tseed = int(self._rng.integers(2 ** 31 - 1))
+            params = BuildParams(**{**params.__dict__, "terrain": generate_rugged(amp_ep, tseed, flat_start=False)})
+            self.privileged["terrain_level"], self.privileged["terrain_seed"] = amp_ep / 0.14, float(tseed)
         self.sim = PetSim(params)
         dr = self.cfg.dr
         self._joint_off = self._rng.uniform(-dr.joint_offset_rad, dr.joint_offset_rad, self.cfg.n_joints) * dr.scale
