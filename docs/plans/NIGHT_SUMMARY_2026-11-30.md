@@ -8,11 +8,13 @@ Branch `feat/self-model-float`; everything committed locally, nothing pushed. De
 3. **Rest posture search.** Straight posture is blind to ledge overhang at roll 0 (twist-chain singularity). CMA-ES posture: roll-0 AUC 0.19 -> 0.68 (fresh placements), other rolls 0.91 / 0.82, tip rate 0.06 -> 0.14.
 4. **Corrections to earlier statements.** The planar curl needs ALL joints the same sign (odd/even alternating = twist); with 1.4 rad per joint the body coils to R_g about 8 cm at the 0.5 N.m cap (self-collision, not torque, is the limit): my first calibration (0.7 rad, "0.29 m") was wrong. All earlier ledge / obstacle detector numbers used the old library gaits WITHOUT the 7 rad/s ramp (not deployable): being redone (chains 4 and 7).
 
-## Still running / queued at the time of writing
-Gait queue (right, turn_left, turn_right) -> chain 4 (obstacle detector + localisation on r7 gaits), chain 7 (ledge detector, event-level curve, overhang by count on r7 gaits) -> chain 5 (retreat search: learned back-away) -> chain 6 (contour following / circumnavigation). Results land in the logs and are appended to `EDGE_AVOIDANCE.md`.
+## Later results (stage 1 redone on deployable gaits, retreat, contour, ledge escape)
+5. **Deployable gait library complete**: forward +23.0, reverse -19.2, left +22.8, right -24.7 cm/s, turns +2.01 / -2.20 rad/s under 7 rad/s; runtime layer `r7_gaits.py` reproduces them (forward veers: -11.6 cm/s lateral drift with the 1 Hz parameter smoothing).
+6. **Stage 1 on the deployable gaits** (obstacle and ledge): conclusions hold; obstacle per-tick AUC 0.93, 54 % flagged within 0.25 s at 0.054 false alarms per second; ledge 70 % flagged before the 2nd module at 0.18 false alarms per second (27 % of time paused). **Contact location is much weaker than first reported** (side 81 % vs 94 %, 4-sector 0.52 vs 0.70): the earlier claim was wrong for the real gaits.
+7. **Learning to back away on obstacles**: success measured at the end of back-off + turn (>= 20 cm away, facing away): keep going 0 %, reverse alone 3 %, turn away 30 %, turn toward 42 %, searched (reverse 2.1 s then turn 1.0 s) 47 % (n = 40, +-15): reversing + turning beats either alone; not clearly better than the best simple baseline. First measure was flawed and replaced (see log).
+8. **Contour following: negative.** 0 % circumnavigate on fresh episodes (the 18 % in the search was noise); needs continuous steering, not timed fixed-rate gaits.
+9. **Ledge response and escape.** With an oracle trigger the library reverse/turn retreat does NOT save the robot (falls 98-100 %); freezing at the first overhang cuts falls from 98 % to 57 %. Searching an escape gait from rest (CMA-ES): the in-search 0.79 was selection bias; on 240 fresh placements it rescues 0.54 +- 0.07 and falls only 0.17 (library gaits 0.18-0.57 rescued, 0.39-0.73 falling): a much SAFER gait. **Conditioned on the resting roll** (known from the IMU) the escape gait rescues 0.72 / 0.77 / 0.62 at roll 0 / 120 / 240 (+-0.07) with 14-20 % falling.
+10. **End-to-end ledge routine** (real detector -> freeze -> roll-conditioned escape): see the log / EDGE_AVOIDANCE.md when finished.
 
-## Videos
-- `edge_sensing/rest_test/rest_singularity.mp4` (rigid beam over the ledge at roll 0 vs droop at roll 120)
-- `edge_sensing/rest_test/rest_best_posture.mp4` (searched rest posture at the ledge, three rolls)
-- `edge_sensing/obstacle/obstacle_suspect.mp4` (in-gait obstacle detector on a held-out arena; old gaits)
-- `edge_sensing/probes/probes_v2ext.mp4` (exploration probes on the six objects)
+## Videos (all under docs/media/edge_sensing/, git-ignored)
+rest_test/rest_singularity.mp4, rest_test/rest_best_posture.mp4, obstacle/obstacle_suspect.mp4, probes/probes_v2ext.mp4, gaits/r7_gait_library.mp4, retreat/retreat_comparison.mp4, ledge_escape/ledge_escape_by_roll.mp4.
