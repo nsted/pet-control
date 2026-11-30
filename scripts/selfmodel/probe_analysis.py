@@ -21,6 +21,22 @@ from sklearn.metrics import confusion_matrix
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from probe_sim import CLASSES, PROBES  # noqa: E402
 
+_FK: dict = {}
+USE_FK = "--fk" in sys.argv
+
+
+def fk_shape(q: np.ndarray) -> list[float]:
+    """Body shape in the head frame from joint angles (the self-model's forward kinematics; here the sim's own FK stands in for the learned chain): 11 module positions, radius of gyration, head-tail distance."""
+    if "env" not in _FK:
+        from petctl.selfmodel.env import FloatEnv
+        from petctl.selfmodel.profiles import load_profile
+        _FK["env"] = FloatEnv(load_profile("float_v2"), 0)
+    _, tr = _FK["env"].reset(np.asarray(q, float))
+    pos = tr.pose[:, :3]
+    c = pos.mean(0)
+    return list(pos.ravel()) + [float(np.sqrt(((pos - c) ** 2).sum(1).mean())), float(np.linalg.norm(pos[0] - pos[-1]))]
+
+
 GROUPS = {"wall": "flat_extended", "wide_block": "flat_extended", "box_small": "compact", "pole": "thin_round", "cyl_small": "thin_round", "cyl_large": "big_round"}
 
 
@@ -54,8 +70,12 @@ def feats(t: dict) -> np.ndarray:
             idx = np.where(sgn * u > 1e-4)[0]
             if len(idx):
                 f += list(q[idx[-1]] - q[idx[0]]) + [float(np.abs(u[idx]).max()), len(idx) * 0.05, float(err[idx].max())]
+                if USE_FK:
+                    f += fk_shape(q[idx[-1]])
             else:
                 f += [0.0] * 10 + [0.0, 0.0, 0.0]
+                if USE_FK:
+                    f += [0.0] * 35
     elif p == "slide":
         for half in (slice(0, 70), slice(70, 140)):
             f += binned(err[half], 7) + binned(tau[half], 7) + binned(np.abs(t["qd"][half]).mean(1), 7)

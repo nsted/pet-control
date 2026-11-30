@@ -18,7 +18,8 @@ import probe_sim as P  # noqa: E402
 from petctl.rl.video import burn_caption_wrapped  # noqa: E402
 from petctl.selfmodel.render import VideoWriter  # noqa: E402
 
-SEEDS = {"wall": 4101, "wide_block": 4102, "box_small": 4103, "pole": 4104, "cyl_small": 4105, "cyl_large": 4106}
+ALL = {"wall": 4101, "wide_block": 4102, "box_small": 4103, "pole": 4104, "cyl_small": 4105, "cyl_large": 4106}
+SEEDS = {c: ALL[c] for c in (sys.argv[2].split(",") if len(sys.argv) > 2 else ALL)}
 PLAN = (("scan",), ("wrap",))
 
 
@@ -50,10 +51,11 @@ def main() -> None:
                 n_c = scene.contacts()[0]
                 cap = (f"Exploration probes | object: {_cls.replace('_', ' ')} | probe: {_p} ({'curl-scan: sweep the whole-body bend left and right and feel where it is resisted' if _p == 'scan' else 'wrap: curl toward each side until a joint feels resistance, then conform'}) | "
                        f"TRUE modules touching: {n_c} | t = {_n['i'] * 0.05:4.1f} s")
-                vw.write(burn_caption_wrapped(_r.render(), cap))
+                vw.write(burn_caption_wrapped(np.array(_r.render(), copy=True), cap))
             r = sc.trial(probe, start, seed, frame_cb=cb)
             if r is None:
                 print("no first contact:", cls, probe, flush=True)
+        rend.close()
         print("done", cls, flush=True)
     vw.close()
     print(out)

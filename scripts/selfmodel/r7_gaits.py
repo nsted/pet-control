@@ -70,6 +70,15 @@ class R7Gaits:
         self.prev = out
         return out
 
+    def step_named(self, name: str) -> np.ndarray:
+        """Joint targets for one tick running the named gait ('forward', 'reverse', 'left', 'right', 'turn_left', 'turn_right') or standing (rate-limited)."""
+        self.name = name if name in self.table else "stand"
+        self.current = self.table[name]["params"] if name in self.table else self.stand
+        tgt = self.cpg.step(DT, self.current)
+        out = self.prev + np.clip(tgt - self.prev, -RATE * DT, RATE * DT)
+        self.prev = out
+        return out
+
     @property
     def phase(self) -> float:
         return float(self.cpg.phase)
