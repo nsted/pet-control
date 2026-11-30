@@ -68,7 +68,9 @@ def init_worker(net_state, mu, sd, thr, centres, esc_params) -> None:
 
 
 def run(job: tuple[int, str]) -> dict:
-    seed, cond = job
+    seed, cond = job[0], job[1]
+    rp = job[2] if len(job) > 2 else {}
+    freeze_s, escape_s, cooldown_s, thr_use = rp.get("freeze", 1.0), rp.get("escape", 4.0), rp.get("cooldown", 3.0), rp.get("thr", None)
     if "sim" not in ES._S:
         ES.run(seed, 0.1)
     sim, g = ES._S["sim"], ES._S["g"]
@@ -109,7 +111,7 @@ def run(job: tuple[int, str]) -> dict:
             else:
                 with torch.no_grad():
                     s = float(torch.sigmoid(_W["model"](torch.tensor(((f - _W["mu"]) / _W["sd"])[None], dtype=torch.float32))))
-                fire = s > _W["thr"]
+                fire = s > (_W["thr"] if thr_use is None else thr_use)
         if fire:
             mode, t_mode = "freeze", 0.0
             n_trig += 1
@@ -117,7 +119,7 @@ def run(job: tuple[int, str]) -> dict:
         if mode == "freeze":
             t_mode += DT; resp_ticks += 1
             tgt = g.step(np.zeros(3))
-            if t_mode >= 1.0:
+            if t_mode >= freeze_s:
                 sc = _W["centres"] @ up / (np.linalg.norm(up) + 1e-9)
                 ri = int(np.argmax(sc))
                 cpg_e.reset(np.asarray(_W["esc"][ri], float), 0.0)
@@ -126,8 +128,8 @@ def run(job: tuple[int, str]) -> dict:
             t_mode += DT; resp_ticks += 1
             raw = cpg_e.step(DT, np.asarray(cpg_e.x, float))
             tgt = prev_tgt + np.clip(raw - prev_tgt, -7.0 * DT, 7.0 * DT)
-            if t_mode >= 4.0:
-                mode, t_mode, cool = "wander", 0.0, 3.0
+            if t_mode >= escape_s:
+                mode, t_mode, cool = "wander", 0.0, cooldown_s
                 g.reset(sim.joint_pos())
         else:
             tgt = g.step(cmd)
@@ -142,7 +144,7 @@ def run(job: tuple[int, str]) -> dict:
     return {"fell": fell, "t_fall": t_fall, "n_trig": n_trig, "n_false": n_false, "resp_frac": resp_ticks / max(i + 1, 1), "path": path, "seconds": (i + 1) * DT}
 
 
-def main() -> None:
+def build() -> tuple:
     z = np.load("data/selfmodel/edge_wander_r7.npz")
     ed.LOOK = 20
     X, Y, O = ed.load(Path("data/selfmodel/edge_wander_r7.npz"))
@@ -162,6 +164,11 @@ def main() -> None:
     esc = json.loads(Path("data/selfmodel/ledge_escape_by_roll.json").read_text())
     esc_params = [esc[str(r)]["params"] for r in (0, 120, 240)]
     centres = roll_centres()
+    return net, mu, sd, thr, centres, esc_params, sc, Y, O
+
+
+def main() -> None:
+    net, mu, sd, thr, centres, esc_params, _sc, _Y, _O = build()
     seeds = list(range(21000, 21100))
     with get_context("spawn").Pool(8, initializer=init_worker, initargs=({k: v for k, v in net.state_dict().items()}, mu, sd, thr, centres, esc_params)) as pool:
         for cond, name in (("none", "no response"), ("oracle", "ORACLE trigger + freeze + escape"), ("detector", "DETECTOR + freeze + escape")):
