@@ -9,3 +9,6 @@ Set-up (reuses the RL restart's PetEnv; reward and task unchanged = the S3 comma
 - Comparison with CMA-ES at matched all-rugged amplitudes (ROUGH_TERRAIN_GAITS.md, same terrains protocol): curriculum forward 6.7 / 4.1 / 3.4 cm/s and roll-travel seed 0 5.5 / 4.6 / 3.7 cm/s at 4 / 8 / 12 cm; the library 4.4 / 2.9 / 2.5.
 - Zero-shot check of the student on all-rugged ground: flat 2.7 cm/s (stuck 0), 4 cm 1.3 cm/s with 75 % stuck.
 Stop rules (CURRICULUM_STATE.md): watch the PPO std in the driver log at every rung start (entropy bonus is 0); a rung that fails twice ends the ladder. Videos: one of the best policy per ladder (docs/media/rugged_rl, rule in CLAUDE.md).
+
+## First attempt (rung 2 cm, 1 M steps requested): COLLAPSED (diagnosed 17:05)
+Fine-tuning the S3 student at lr 1e-4, 8 epochs: approx_kl 0.2-0.3 and clip fraction 0.56-0.61 per update (healthy: below 0.02), action std fine (0.135); the watchdog stopped the run at 868 k steps ("reward term T share moved 0.58 -> 0.96") and the policy stood still: 0.2 cm/s, 100 % stuck on 2 cm relief (the student itself: 2.3 cm/s, 31 % stuck). Fix: lr 3e-5, 4 epochs, `PETCTL_TARGET_KL` 0.02 (new env knob in petctl/rl/train.py, early-stops the epochs), `warm_copy_ret` (keep the student's reward normalisation). The collapsed run is kept as data/rl/rugged_rl/rung02_a1_collapsed_lr1e-4.

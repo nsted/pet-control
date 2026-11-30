@@ -67,9 +67,9 @@ def evaluate(run: Path, amp_cm: float, n: int = 16, seed0: int = 5000) -> dict:
 
 
 def train_stage(out: Path, init: Path, amp_cm: float, amp_min_cm: float, steps: int) -> None:
-    os.environ.setdefault("PETCTL_LR", "1e-4")
+    os.environ["PETCTL_LR"], os.environ["PETCTL_TARGET_KL"], os.environ["PETCTL_NEPOCHS"] = "3e-5", "0.02", "4"            # first attempt (lr 1e-4, 8 epochs): approx_kl 0.2-0.3, clip fraction 0.6, the policy collapsed to standing still
     from petctl.rl.train import train
-    train(base_cfg(amp_cm, amp_min_cm), steps, 10, out, seed=0, ent_coef=0.0, video=False, asymmetric=True, log_std_init=-2.0, init_from=init)
+    train(base_cfg(amp_cm, amp_min_cm), steps, 10, out, seed=0, ent_coef=0.0, video=False, asymmetric=True, log_std_init=-2.0, init_from=init, warm_copy_ret=True)
 
 
 def ladder() -> None:

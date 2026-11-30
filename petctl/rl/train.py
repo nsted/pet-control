@@ -198,8 +198,8 @@ def train(cfg: EnvConfig, steps: int, n_envs: int, out: Path, seed: int = 0, alg
         policy, pkw = AsymActorCriticPolicy, {**pkw, "n_policy": PetEnv(cfg).observation_space.shape[0]}
     learning_rate = lr_schedule(lr_const)
     if algo == "ppo":
-        model = sb3.PPO(policy, venv, n_steps=int(os.environ.get("PETCTL_NSTEPS", "256")), batch_size=2048 if n_envs >= 8 else 256, n_epochs=8, gamma=float(os.environ.get("PETCTL_GAMMA", "0.99")), gae_lambda=float(os.environ.get("PETCTL_GAE", "0.95")),
-                        clip_range=0.2, ent_coef=ent_coef, learning_rate=learning_rate, seed=seed, verbose=1,
+        model = sb3.PPO(policy, venv, n_steps=int(os.environ.get("PETCTL_NSTEPS", "256")), batch_size=2048 if n_envs >= 8 else 256, n_epochs=int(os.environ.get("PETCTL_NEPOCHS", "8")), gamma=float(os.environ.get("PETCTL_GAMMA", "0.99")), gae_lambda=float(os.environ.get("PETCTL_GAE", "0.95")),
+                        clip_range=0.2, target_kl=(float(os.environ["PETCTL_TARGET_KL"]) if os.environ.get("PETCTL_TARGET_KL") else None), ent_coef=ent_coef, learning_rate=learning_rate, seed=seed, verbose=1,
                         policy_kwargs=pkw, tensorboard_log=str(out / "tb"))
     else:
         model = sb3.SAC("MlpPolicy", venv, seed=seed, verbose=1, tensorboard_log=str(out / "tb"))
