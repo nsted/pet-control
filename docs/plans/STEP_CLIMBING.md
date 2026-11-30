@@ -1,0 +1,15 @@
+# Step climbing, up and down (owner request 2026-11-30: "learn how to climb steps with increasing heights", then "and climbing down steps too")
+
+Earlier attempts (PHASE7_CPG_RL.md, `scripts/rl/climb_robust.py`, `climb_keyframes.py`) went straight at a 12 cm platform: periodic CPG gaits reached 1/4 conditions, a 44-parameter keyframe climb 0/4. Statics (PHASE3) say the 11-module body can lift its head about 19 cm at the 0.5 N.m cap, so heights well above 12 cm are not excluded by torque. New here: a curriculum from 1 cm upwards, each height proved before the next, the previous solution seeding the next.
+
+## Scene and success (`scripts/selfmodel/step_curriculum.py`)
+Wide platform (x in [0.35, 1.35] for climbing up; x in [-0.65, 0.35] for climbing down), height H in 1, 2, 3, 4, 5, 6, 8, 10, 12, 15 cm, 25 s rollouts, open-loop CPG (11 parameters + start heading) at the 7 rad/s ramp.
+- UP: success = ALL modules on the platform (module height above the floor-resting height by more than 0.7 H).
+- DOWN: starts on the platform, success = ALL modules off the platform and no module moving downward faster than 0.9 m/s (gentle descent; the gait itself reaches 0.7-0.8 m/s on flat ground, a free drop of 15 cm 1.0-1.6 m/s: the library gait fails this at 8 cm and above in some starts).
+- Stage: PROVE on 16 fresh starts (heading U(-0.2, 0.2) rad, friction x U(0.9, 1.3)), pass at >= 75 %; otherwise LEARN (CMA-ES warm start, sigma 0.1, 25 generations x 16 candidates x 4 starts, winner on 12 common starts) then PROVE again, 2 attempts, then the ladder stops (the limit).
+
+## Baseline: the library forward gait (3 starts each)
+UP: succeeds at 1 cm (2/3), fails at 3 cm and above (0/3). DOWN: all heights pass the footprint test; the gentleness test (0.9 m/s) is what makes it a task.
+
+## Queue
+Runs after the rugged-terrain curriculum (`night_steps.sh`): up ladder, then down ladder. Later: a learned closed-loop version (proprioceptive: the step edge is felt as a torque / tracking-error signature), combining climbing with the contact detector and the recurrent policy.
