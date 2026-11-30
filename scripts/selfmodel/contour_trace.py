@@ -15,7 +15,7 @@ for r, seed in ((0.12, 1), (0.12, 2), (0.18, 3), (0.06, 4)):
     sim, d, g = sc.sim, sc.sim.data, sc.gaits
     rng = np.random.default_rng(seed)
     sim.reset(); phi = float(rng.uniform(0, 2 * math.pi)); rr = r + 0.10
-    hd = phi + math.pi; d.qpos[0], d.qpos[1] = rr * math.cos(phi) - 0.095 * math.cos(hd), rr * math.sin(phi) - 0.095 * math.sin(hd)
+    hd = phi + math.pi + math.radians(40.0); d.qpos[0], d.qpos[1] = rr * math.cos(phi) - 0.095 * math.cos(hd), rr * math.sin(phi) - 0.095 * math.sin(hd)
     d.qpos[3:7] = [math.cos(hd / 2), 0, 0, math.sin(hd / 2)]
     sim.step(np.zeros(10), 0.8); g.reset(sim.joint_pos())
     for _ in range(200):
