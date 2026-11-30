@@ -115,6 +115,7 @@ def main() -> None:
         Xtr, Ytr = np.concatenate([e["X"] for e in eps[:96]]), np.concatenate([e["Y"] for e in eps[:96]])
         mu, sd = Xtr.mean(0), Xtr.std(0) + 1e-6
         net = mlp_fit((Xtr - mu) / sd, Ytr, pos_w=torch.tensor((1 - Ytr.mean()) / max(Ytr.mean(), 1e-3)), seed=0, hidden=128)
+        torch.save({"state": net.state_dict(), "mu": mu, "sd": sd, "hill": a.hill}, f"data/selfmodel/terrain_sensor{a.hill}.pt")
         raw, sm, ys = [], [], []
         for e in eps[96:]:
             pr = 1 / (1 + np.exp(-pred(net, (e["X"] - mu) / sd)[:, 0])); acc, s = pr[0], np.zeros_like(pr)

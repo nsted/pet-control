@@ -58,3 +58,13 @@ library 20.8 / 14.7 / 10.0 / 7.2 cm/s at levels 0 / 0.5 / 0.8 / 1.0, specialist 
 
 ## Gait switching on mixed terrain, n = 96 arenas (specialist as the hill gait)
 library fixed 8.5 +- 0.5 cm/s, specialist fixed 7.8 +- 0.4, ORACLE switch 10.8 +- 0.5 (+27 % over the library, +38 % over the specialist; neither fixed gait is best, because the specialist loses on flat patches and the library on hills). Decision rule met: a switch is worth building. Next: can proprioception tell hill from flat (terrain sensor from IMU / torque / tracking-error features), then the sensed switch, then a learned (RL) switch.
+
+## Terrain sensing and the SENSED gait switch (`terrain_sense.py`; proprioception only: joint torque, tracking error, joint velocity, IMU gravity direction, gyro, CPG phase, running gait, 0.5 s window statistics)
+Sensor (MLP, trained on 96 mixed arenas with random gait switching, tested on 24 held-out arenas): per-tick AUC 0.835, 0.881 after 0.5 s smoothing (hill share of ticks 0.47). Switch rule: smoothed probability, hill gait above 0.6, library gait below 0.4. 96 arenas, 24 s forward walking through the runtime layer:
+| policy | speed along the heading | hill gait used |
+|---|---|---|
+| library fixed | 8.5 +- 0.5 cm/s | 0 % |
+| specialist fixed | 7.8 +- 0.4 | 100 % |
+| ORACLE switch (true patch mask) | 10.8 +- 0.5 | 58 % |
+| SENSED switch | 11.1 +- 0.4 | 60 % |
+The proprioceptive switch matches the oracle (+31 % over the library gait, +42 % over the specialist) without any privileged terrain information: a first working example of action-perception coupling for gait selection. Since a simple threshold rule on the sensor already reaches the oracle, an RL-trained switch has little to add for forward walking on this terrain family; where RL could add value is the command-following case (several directions, turns, sticking) and harder terrain (dunes, ridges, loose sand). Next: sidestep variants in the same switch, a command-following test, dunes / ridges, a video.
