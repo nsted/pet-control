@@ -3,7 +3,7 @@
 A recurrent policy picks one of 8 gaits every 0.5 s. Inputs (40): per-module contact flags (11; the contact detector's location output, the simulator's mask is the stand-in), joint tracking errors (10), joint torques (10), the
 previous action (8, efference copy), time since the last contact (1, internal clock). NOT given: world heading / any compass, the contact point's geometry, solver contact forces, the object's position.
 Fitness (diagonal CMA-ES): mean swept angle around the origin with the cylinder (clip 0-400 deg) minus HALF the mean swept angle of the SAME starts with the cylinder moved away (so circling that does not depend on the
-object earns nothing), minus 0.5 if contact is held < 20 % of the time. Start: 10 cm from the cylinder, aimed 40 +- 20 deg off the line (set-up, as in gait development), 60 s horizon.
+object earns nothing), plus a bonus 0.5 x min(contact fraction, 0.5) (added after the first run stalled: with no compass the fitness was flat). Start: 10 cm from the cylinder, aimed 40 +- 20 deg off the line (set-up, as in gait development), 60 s horizon.
     python scripts/selfmodel/contour_rnn3.py --gens 80 --workers 4
 """
 
@@ -116,7 +116,7 @@ def score(w, pool, seed0=0, n=9):
     if len(res) < 3:
         return -9.0, 0.0, 0.0, 0.0
     sw, so = np.array([x["with"] for x in res]), np.array([x["without"] for x in res]); cf = float(np.mean([x["contact"] for x in res]))
-    return float((np.mean(np.clip(sw, 0, 400)) - 0.5 * np.mean(np.clip(so, 0, 400))) / 360 - (0.5 if cf < 0.2 else 0.0)), float(np.mean(sw >= 270)), cf, float(np.mean(so))
+    return float((np.mean(np.clip(sw, 0, 400)) - 0.5 * np.mean(np.clip(so, 0, 400))) / 360 + 0.5 * min(cf, 0.5)), float(np.mean(sw >= 270)), cf, float(np.mean(so))      # + a capped bonus for staying in touch (without it the fitness is flat: random candidates barely touch the object)
 
 
 def main() -> None:
