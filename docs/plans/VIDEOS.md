@@ -1,0 +1,25 @@
+# Video index (every run gets a video of its best output; rule in CLAUDE.md > Preferences)
+
+Videos live under `docs/media/` (git-ignored, never committed). Add a row when a run ends. Status: OK = rendered and checked; TODO = to render; n/a = no behaviour to show (state why).
+
+| Run / trial | Video | Script | Status |
+|---|---|---|---|
+| Self-model SSL, float sim (babbling, estimates, identification, structure) | docs/media/self_model/float_v1, float_v2/ | scripts/selfmodel/video_*.py | OK (earlier session) |
+| Gait library under the 7 rad/s ramp (incl. curve gaits) | docs/media/edge_sensing/gaits/r7_gait_library.mp4 | video_r7_gaits.py | OK |
+| Rest posture (straight vs searched) | docs/media/edge_sensing/rest_test/rest_singularity.mp4, rest_best_posture.mp4 | video_edge_rest.py, video_rest_best.py | OK |
+| Obstacle detector in the wander | docs/media/edge_sensing/obstacle/obstacle_suspect.mp4 | video_obstacle_suspect.py | OK |
+| Learning to back away (retreat) | docs/media/edge_sensing/retreat/retreat_comparison.mp4 | video_retreat.py | OK |
+| Ledge escape gaits by roll | docs/media/edge_sensing/ledge_escape/ledge_escape_by_roll.mp4 | video_ledge_escape.py | OK |
+| Ledge routine (no response vs tuned) | docs/media/edge_sensing/ledge_routine/ledge_routine.mp4 | video_ledge_routine.py | OK |
+| Exploration probes (corrected start; near-chance result) | docs/media/edge_sensing/probes/probes_fixed.mp4 | video_probes.py | OK (probes_test / probes_v2ext are obsolete: overlapping start) |
+| Contour following (learned recurrent policy vs hand-built) | docs/media/edge_sensing/contour/contour_following.mp4 | video_contour.py | TODO |
+| Terrain: library on rolling hills (baseline) | docs/media/edge_sensing/terrain/terrain_baseline.mp4 | video_terrain_baseline.py | OK |
+| Terrain: sensed gait switch on a mixed arena | docs/media/edge_sensing/terrain/terrain_switch.mp4 | video_terrain_switch.py | OK |
+| Terrain: rolling-hill specialists vs library (four gaits) | docs/media/edge_sensing/terrain/terrain_rolling_specialists.mp4 | video_terrain_families.py | TODO |
+| Terrain: dune specialists vs library (four gaits) | docs/media/edge_sensing/terrain/terrain_dunes.mp4 | video_terrain_families.py | TODO |
+| Terrain: rugged curriculum gaits vs library (forward, right) | docs/media/edge_sensing/terrain/terrain_rugged.mp4 | video_terrain_rugged.py | OK (left and reverse: TODO in terrain_families) |
+| Terrain: rugged curriculum, left and reverse | docs/media/edge_sensing/terrain/terrain_rugged_left_reverse.mp4 | video_terrain_families.py | TODO |
+| Step climbing, periodic gait ladders (up to 5 cm; down to 15 cm) | docs/media/edge_sensing/steps/step_climbing.mp4 | video_steps.py | OK |
+| Step climbing STRATEGY (approach, feel, hoist, pull) | docs/media/edge_sensing/steps/step_strategy.mp4 | (to write when the ladder ends) | TODO |
+| Slither-only search vs library vs curriculum gait | docs/media/edge_sensing/terrain/slither_vs_library.mp4 | (to write when the search ends) | TODO |
+| Pause-and-probe ledge routine, joint escape-gait optimisation, more-seeds gaits, detector on 3x data | (negative controls: the ledge routine video is the best candidate shown) | n/a | n/a |
