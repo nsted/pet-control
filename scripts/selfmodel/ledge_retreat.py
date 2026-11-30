@@ -46,6 +46,7 @@ def run(job: tuple[int, int, str, list[float]]) -> dict:
     t_rev, t_turn = theta
     turn_sign = 1.0 if rng.random() < 0.5 else -1.0
     t_trig, fell, t_fall, n_trig, saved = None, False, None, 0, 0
+    resp_over_end, resp_done, resp_fell = None, False, False
     phase_t, pending = 0.0, None
     for i in range(int(60.0 / DT)):
         p = d.xipos[sim.m0_id:sim.m0_id + N]
@@ -54,6 +55,8 @@ def run(job: tuple[int, int, str, list[float]]) -> dict:
         if resp != "none" and pending is None and over >= trig:
             pending, phase_t, t_trig = resp, 0.0, i * DT
             n_trig += 1
+        if pending is None and t_trig is not None and not resp_done:
+            resp_done, resp_over_end = True, over                     # overhang count at the moment the response ended
         if pending is not None:
             phase_t += DT
             if pending == "stand":
@@ -83,8 +86,9 @@ def run(job: tuple[int, int, str, list[float]]) -> dict:
         sim.step(g.step(cmd), DT)
         if d.xipos[sim.m0_id:sim.m0_id + N][:, 2].min() < H - 0.08:
             fell, t_fall = True, i * DT
+            resp_fell = t_trig is not None and not resp_done
             break
-    return {"fell": fell, "t_fall": t_fall, "triggered": t_trig is not None, "t_trig": t_trig}
+    return {"fell": fell, "t_fall": t_fall, "triggered": t_trig is not None, "t_trig": t_trig, "resp_fell": resp_fell, "resp_over_end": resp_over_end, "resp_done": resp_done}
 
 
 def main() -> None:
@@ -107,6 +111,10 @@ def main() -> None:
             tf = [r["t_fall"] for r in res if r["fell"]]
             trig = [r for r in res if r["triggered"]]
             saved10 = np.mean([not (r["fell"] and r["t_fall"] - r["t_trig"] < 10.0) for r in trig]) if trig else float("nan")
+            rd = [r for r in trig if r["resp_done"] or r["resp_fell"]]
+            safe_resp = np.mean([(not r["resp_fell"]) and r["resp_done"] and r["resp_over_end"] == 0 for r in rd]) if rd else float("nan")
+            fell_resp = np.mean([r["resp_fell"] for r in rd]) if rd else float("nan")
+            print(f"LEDGE-RESP {name:70s} fell DURING the response {fell_resp:.2f} | safe at the end of the response (no fall, overhang cleared) {safe_resp:.2f}", flush=True)
             print(f"LEDGE {name:78s} fell {fall:.2f} | median time to fall {np.median(tf) if tf else float('nan'):5.1f} s | triggers {len(trig)}/{len(res)}, no fall within 10 s of the trigger {saved10:.2f}", flush=True)
     print("LEDGE_DONE", flush=True)
 
