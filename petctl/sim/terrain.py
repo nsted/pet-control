@@ -282,7 +282,7 @@ RUGGED_BASE_M = 0.20                          # baseline height (valleys are car
 RUGGED_MAX_AMP_M = 0.18
 
 
-def generate_rugged(amp_m: float, seed: int, flat_frac: float = 0.30, start_radius: float = START_RADIUS_M) -> Terrain:
+def generate_rugged(amp_m: float, seed: int, flat_frac: float = 0.30, start_radius: float = START_RADIUS_M, flat_start: bool = True) -> Terrain:
     """Dense hills, valleys and flat sections for a curriculum on terrain difficulty (owner request 2026-11-30: many consecutive hills, valleys and flats within a square metre, height and depth raised gradually).
 
     Three octaves of smoothed noise with feature sizes ``RUGGED_WAVELENGTHS_M`` (0.2-0.5 m) are summed, then a dead zone flattens the smallest ``flat_frac`` of |relief| (so there are flat sections between hills and
@@ -298,7 +298,7 @@ def generate_rugged(amp_m: float, seed: int, flat_frac: float = 0.30, start_radi
     X, Y = np.meshgrid(xs, xs)
     r0 = np.hypot(X, Y)
     edge = np.minimum(HALF_M - np.abs(X), HALF_M - np.abs(Y))
-    mask = _smoothstep((r0 - start_radius) / START_BLEND_M) * _smoothstep(edge / EDGE_TAPER_M)
+    mask = (_smoothstep((r0 - start_radius) / START_BLEND_M) if flat_start else np.ones_like(r0)) * _smoothstep(edge / EDGE_TAPER_M)
     field = np.zeros_like(X)
     for lam, w in zip(RUGGED_WAVELENGTHS_M, RUGGED_WEIGHTS):
         n = ndimage.gaussian_filter(rng.normal(size=X.shape), sigma=lam / CELL_M / 4.0, mode="reflect")
