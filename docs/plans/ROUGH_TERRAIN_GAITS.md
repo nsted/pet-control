@@ -46,3 +46,9 @@ Reading: the terrain-trained forward gait is +20 % at levels 0.8 / 1.0 and -44 %
 | sidestep right | 0.0 / 0.5 / 0.8 / 1.0 | 24.4 / 19.4 / 10.8 (0.17) / 8.8 (0.25) | 18.0 / 16.8 / 15.2 (0) / 13.6 (0) |
 | reverse | 0.0 / 0.5 / 0.8 / 1.0 | 18.6 / 15.0 / 13.0 / 10.7 (0.03) | 16.2 / 14.3 / 12.2 (0.03) / 9.2 (0.08) |
 Reading: the sidesteps gain +40-70 % on the steep hills (level 0.8-1.0) and the 17-25 % stuck episodes disappear, at -23 to -26 % on flat ground: the trade-off that makes a switch worthwhile (decision rule met for left and right). Reverse is already robust (10.7 cm/s at level 1.0, the search finds nothing better): no terrain variant needed. Forward (old selection code) +20 % on hills / -44 % flat: rerun below with the corrected selection, mixed levels and hills-only (specialist).
+
+## Forward gait, corrected selection, robust (40 generations x 20 candidates, mixed levels): fresh 36 terrains per level
+library 20.8 / 14.7 / 10.0 / 7.2 cm/s at levels 0 / 0.5 / 0.8 / 1.0, searched 14.7 / 15.4 / 12.3 / 9.5 (flat -29 %, level 1.0 +32 %, none stuck in either).
+
+## Gait switching on mixed terrain, first oracle test (`terrain_switch.py`, flat patches and full-relief hills, 24 s forward walking through the runtime layer, n = 24 arenas, robust forward gait as the hill gait; +- = standard error)
+library fixed 8.4 +- 1.0 cm/s, hill gait fixed 6.9 +- 0.9, ORACLE switch (true patch mask at the body centre) 10.0 +- 1.0. The upper bound of a switch is +19 % over the library gait here (within about 1.2 standard errors at n = 24): not yet a convincing case; rerun at n = 96 with the specialist gait, and read the arena speeds with care (the runtime layer with 1 Hz parameter smoothing is slower than the open-loop evaluation: library 8.4 here vs about 13 expected from the per-level numbers).
