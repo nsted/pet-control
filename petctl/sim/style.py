@@ -43,7 +43,7 @@ def style_xml(xml: str, n_modules: int) -> str:
     if "<asset>" in xml:
         xml = xml.replace("<asset>", "<asset>" + assets, 1)
     visual = (f'<visual><headlight ambient="0.16 0.16 0.20" diffuse="0.08 0.08 0.08" specular="0.02 0.02 0.02"/><rgba haze="{_s(SKY_HORIZON)} 1"/>'
-              f'<map haze="0.2"/><quality shadowsize="2048"/></visual>')
+              f'<map haze="0.2"/><quality shadowsize="8192" offsamples="8"/></visual>')
     light = '<light name="sun" directional="true" pos="0 0 4" dir="-0.85 0.45 -0.45" diffuse="0.85 0.80 0.68" specular="0.25 0.25 0.25" castshadow="true"/>'
     return xml.replace("<worldbody>", visual + "<worldbody>" + light, 1)
 
