@@ -29,3 +29,17 @@ Rung 2 cm of all-rugged terrain, PPO fine-tune of the S3 student (forward comman
 | 12 cm | 3.4 (0.17) | 2.2 (0.46) | 3.3 (0.17) | 3.2 (0.17) | 3.1 (0.21) |
 Reading: the RL policy (K = 4 gaits + residual, started biased to the curriculum gait) is about 2x the best single gait at 4 cm (16.0 vs 8.3), +25 % at 8 cm (5.5 vs 4.4) and level at 12 cm (3.4 vs 3.3). It chose the curriculum gait 100 % of the time (no switching learned): the whole gain is the learned RESIDUAL (mean |residual| 0.24 rad, up to 0.6) acting closed-loop on top of that gait's rhythm. Sanity checks of the rollouts (3 terrains at 4 cm): COM height 0.23-0.29 m (terrain baseline 0.2 m, no flying), penetration 0.54 cm (curriculum gait alone 0.53), joint speed p99 16.9 rad/s (15.9), COM speed 0.62 m/s (0.51), path 4.4 m for 3.0 m of displacement: no sign of a physics exploit; speed 16.3 vs 3.4 cm/s for the curriculum gait alone on the same three terrains.
 Compared with PURE RL (collapsed to standing still at 2 cm, see above), the gait prior makes the problem learnable: this supports the owner's idea (CPG as the rhythm, RL for the closed-loop part). Open: (a) the advantage shrinks with relief (2x, 1.25x, 1x): training drew relief uniformly, mostly easy episodes; the amplitude LADDER (warm start, raise the relief as the policy proves itself) is the next run; (b) switching is unused on terrain that is rugged everywhere, it should matter on MIXED ground (flat patches + rugged: library 20 cm/s on flat, curriculum 11) and in a task with directions; (c) the residual scale (0.3 x clip 2 = 0.6 rad) and the reward (outward speed) are first guesses; (d) the direction is free (outward speed): a goal / heading command must be added for navigation.
+
+## Amplitude ladder result (gait-library + residual policy, `gait_blend_ladder.py`, 17:50-18:55; pass = policy speed >= 1.25 x the best single gait AND < 15 % stuck, 16 fresh all-rugged terrains per rung; the start policy = run1)
+| relief | policy (cm/s) | best single gait in the same env (cm/s) | how |
+|---|---|---|---|
+| 2 cm | 25.2 | 11.5 (roll-travel s2) | passed as is |
+| 3 cm | 23.0 | 9.1 (roll-travel s2) | passed as is |
+| 4 cm | 15.3 | 7.1 (roll-travel s2) | passed as is |
+| 5 cm | 11.1 | 6.2 (roll-travel s2) | passed as is |
+| 6 cm | 9.3 | 4.8 (curriculum forward) | passed as is |
+| 8 cm | 6.3 (stuck 0.06) | 4.1 (roll-travel s0) | 5.3 vs 4.7 failed, one learning attempt (1.5 M steps) |
+| 10 cm | 5.1 (0.06) | 3.5 (roll-travel s0) | passed as is |
+| 12 cm | 4.2 (0.06) | 3.2 (roll-travel s0) | 3.0 vs 2.9 failed, one learning attempt |
+| 14 cm | 2.7 (0.31) | 2.2 (roll-travel s2) | two learning attempts failed (3.3 / 0.25 stuck, then 2.7 / 0.31): LIMIT |
+Reading: the policy leads the best single CMA-ES gait by 1.3-2.2x up to 12 cm on ALL-rugged ground (2.2x at 4 cm, 1.9x at 6 cm, 1.5x at 8-10 cm, 1.3x at 12 cm); at 14 cm it is level and gets stuck in 25-31 % of episodes: the limit of this design (relief 14 cm = the module height class; slopes above 60 deg). Learning was needed on two rungs only (8 and 12 cm), one attempt each (about 12 minutes). Policies: data/rl/gait_blend/ladder_rung08_a1, ladder_rung12_a1 (the last passed).
