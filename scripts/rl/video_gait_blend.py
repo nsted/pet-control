@@ -19,8 +19,9 @@ from stable_baselines3.common.vec_env import DummyVecEnv, VecNormalize  # noqa: 
 from petctl.rl.video import burn_caption_wrapped  # noqa: E402
 from petctl.selfmodel.render import VideoWriter  # noqa: E402
 
-OUT = Path("docs/media/rugged_rl/gait_blend_policy.mp4")
-RUN = Path("data/rl/gait_blend/run1")
+RUN = Path(sys.argv[1]) if len(sys.argv) > 1 else Path("data/rl/gait_blend/run1")
+OUT = Path(sys.argv[2]) if len(sys.argv) > 2 else Path("docs/media/rugged_rl/gait_blend_policy.mp4")
+PLAN = [tuple(int(v) for v in x.split(":")) for x in (sys.argv[3] if len(sys.argv) > 3 else "4:3,8:2").split(",")]      # relief cm : index of the best single gait at that relief
 
 
 def main() -> None:
@@ -29,7 +30,7 @@ def main() -> None:
     vn = VecNormalize.load(str(RUN / "vecnormalize.pkl"), DummyVecEnv([lambda: G.GaitBlendEnv()]))
     vn.training = False
     vw = VideoWriter(OUT, (1280, 720), 20)
-    for amp, single in ((4, 3), (8, 2)):
+    for amp, single in PLAN:
         for label, force in (("RL POLICY (gait library + residual)", None), (f"best single gait: {G.GAIT_NAMES[single]}", single)):
             env = G.GaitBlendEnv(force_gait=force)
             env.fixed_amp, env.fixed_seed = amp / 100, 800000
