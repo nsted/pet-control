@@ -44,7 +44,7 @@ def library() -> list[np.ndarray]:
 class GaitBlendEnv(gym.Env):
     metadata = {"render_modes": []}
 
-    def __init__(self, amp_min: float = 0.02, amp_max: float = 0.12, seconds: float = 20.0, force_gait: int | None = None, seed: int = 0, mixed: bool = False, oracle: tuple[int, int] | None = None) -> None:
+    def __init__(self, amp_min: float = 0.02, amp_max: float = 0.12, seconds: float = 20.0, force_gait: int | None = None, seed: int = 0, mixed: bool = False, oracle: tuple[int, int] | None = None, patch_m: float = 1.0) -> None:
         super().__init__()
         self.lib = library()
         self.K = len(self.lib)
@@ -54,6 +54,7 @@ class GaitBlendEnv(gym.Env):
         self.action_space = gym.spaces.Box(-5.0, 5.0, (self.K + NJ,), np.float32)
         self.obs_dim = 36 * 4 + self.K + 3
         self.observation_space = gym.spaces.Box(-10.0, 10.0, (self.obs_dim,), np.float32)
+        self.patch_m = patch_m
         self.mixed, self.oracle, self.mask = mixed, oracle, None            # mixed: flat + rugged patches; oracle = (gait on flat patches, gait on rugged patches), chosen from the TRUE local patch mask (a privileged upper bound, never an input of the policy)
         self.rng = np.random.default_rng(seed)
         self.fixed_amp: float | None = None
@@ -78,7 +79,7 @@ class GaitBlendEnv(gym.Env):
         amp = self.fixed_amp if self.fixed_amp is not None else float(self.rng.uniform(self.amp_min, self.amp_max))
         tseed = self.fixed_seed if self.fixed_seed is not None else int(self.rng.integers(2 ** 31 - 1))
         if self.mixed:
-            terr, self.mask = generate_rugged_mixed(amp, tseed)
+            terr, self.mask = generate_rugged_mixed(amp, tseed, self.patch_m)
             self.sim.set_terrain(terr)
         else:
             self.sim.set_terrain(generate_rugged(amp, tseed, flat_start=False))
