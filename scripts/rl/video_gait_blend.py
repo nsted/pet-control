@@ -4,6 +4,7 @@
 
 from __future__ import annotations
 
+import os
 import sys
 from pathlib import Path
 
@@ -32,7 +33,7 @@ def main() -> None:
     vw = VideoWriter(OUT, (1280, 720), 20)
     for amp, single in PLAN:
         for label, force in (("RL POLICY (gait library + residual)", None), (f"best single gait: {G.GAIT_NAMES[single]}", single)):
-            env = G.GaitBlendEnv(force_gait=force)
+            env = G.GaitBlendEnv(force_gait=force, mixed=os.environ.get("BLEND_MIXED") == "1")
             env.fixed_amp, env.fixed_seed = amp / 100, 800000
             obs, _ = env.reset()
             m = env.sim.model
@@ -54,7 +55,7 @@ def main() -> None:
                 cam.lookat[:] = com
                 rend.update_scene(env.sim.data, camera=cam)
                 dist = 0.0 if com3 is None else float(np.linalg.norm(com[:2] - com3)) * 100
-                cap = (f"All-rugged terrain, relief {amp} cm | {label} | gait in force: {G.GAIT_NAMES[env.gait]} | distance covered since 3 s: {dist:4.0f} cm | t = {(t + 1) * G.DT:4.1f} s")
+                cap = (f"{"Mixed flat + rugged" if os.environ.get("BLEND_MIXED") == "1" else "All-rugged"} terrain, relief {amp} cm | {label} | gait in force: {G.GAIT_NAMES[env.gait]} | distance covered since 3 s: {dist:4.0f} cm | t = {(t + 1) * G.DT:4.1f} s")
                 vw.write(burn_caption_wrapped(np.array(rend.render(), copy=True), cap))
             rend.close()
     vw.close()

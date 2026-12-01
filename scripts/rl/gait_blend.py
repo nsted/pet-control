@@ -29,6 +29,7 @@ from petctl.sim.model_builder import BuildParams, PetSim  # noqa: E402
 from petctl.sim.terrain import CELL_M, HALF_M, generate_rugged, generate_rugged_mixed  # noqa: E402
 
 DT, NJ, RATE = 0.05, 10, 7.0
+BOUND_M = 3.6                                   # episodes end when the body is this far from the start along x or y (added 2026-11-30 after 33 % of the mixed-ground episodes reached the patch edge)
 GAIT_NAMES = ("library forward", "curriculum forward", "roll-travel s0", "roll-travel s2")
 
 
@@ -123,7 +124,8 @@ class GaitBlendEnv(gym.Env):
         r = progress / 0.1 - pen - 0.2 * switched
         self.hist.append(self._sense())
         done = bool(not np.isfinite(d.qpos).all())
-        trunc = self.t >= self.max_steps
+        out_of_bounds = float(max(abs(com[0]), abs(com[1]))) > BOUND_M                      # the terrain patch is 8 m wide; beyond it the floor is 20 cm lower: end the episode at 3.6 m so the speed is measured on the terrain only
+        trunc = self.t >= self.max_steps or out_of_bounds
         info = {}
         if trunc or done:
             c3 = self.com_3s if self.com_3s is not None else self.com0
